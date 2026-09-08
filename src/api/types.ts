@@ -307,6 +307,11 @@ export interface OperationDTO {
   isComplete: boolean;
   operationMetres: number;
   threadSummary: string;
+  /**
+   * The printed THREAD VARIETY cells — `LOOPER - 2 - 120 SURFILOR` — one per position slot,
+   * from the same formatter the cone order uses. An unassigned position reads "—".
+   */
+  threadCells: string[];
   positions: OperationPositionDTO[];
 }
 

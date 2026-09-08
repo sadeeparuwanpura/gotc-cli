@@ -4,6 +4,7 @@ import { fetchGarment, fetchOperations } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
 import { Sheet, SheetDesk, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
 import { formatDateUpper, zeroPad } from '../../lib/format';
+import type { OperationDTO } from '../../api/types';
 
 /**
  * For sewing technicians on the floor. Deliberately needs no thread data, so it is
@@ -35,6 +36,24 @@ export function OperationBreakdown(): JSX.Element {
   ).size;
   const today = new Date().toISOString();
 
+  /**
+   * One THREAD VARIETY column per position slot, the widest row deciding the count — the
+   * same rule the cone order sheet follows, so the two documents line up.
+   *
+   * The sheet still does not *depend* on thread data: an unassigned position formats as "—"
+   * and an operation with no machine type contributes no cells, so an incomplete garment
+   * prints as it always did, with the columns simply empty.
+   *
+   * The fallback exists for the same reason `usageOf` does on the machine-types screen: a
+   * deployed client can be newer than the server it talks to, and dereferencing a field the
+   * API does not send yet takes the whole page down. Here it degrades to the three-column
+   * sheet the spec originally described.
+   */
+  const cellsOf = (operation: OperationDTO): string[] => operation.threadCells ?? [];
+
+  const maxCells = rows.reduce((widest, operation) => Math.max(widest, cellsOf(operation).length), 0);
+  const varietyColumns = Array.from({ length: maxCells }, (_, index) => index);
+
   return (
     <SheetDesk
       label={`Operation breakdown sheet · A4 landscape · ${record.styleNumber}`}
@@ -59,12 +78,17 @@ export function OperationBreakdown(): JSX.Element {
           </div>
         </div>
 
-        <table className={sheetStyles.table}>
+        <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
           <thead>
             <tr>
-              <th style={{ width: '56px' }}>#</th>
+              <th style={{ width: '44px' }}>#</th>
               <th>ACTION</th>
-              <th style={{ width: '280px' }}>MACHINE TYPE</th>
+              <th style={{ width: '190px' }}>MACHINE TYPE</th>
+              {varietyColumns.map((index) => (
+                <th key={index} style={{ width: '190px' }}>
+                  THREAD VARIETY
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -75,6 +99,11 @@ export function OperationBreakdown(): JSX.Element {
                 </td>
                 <td>{operation.name}</td>
                 <td>{operation.machineTypeName ?? '—'}</td>
+                {varietyColumns.map((index) => (
+                  <td key={index} className={sheetStyles.mono}>
+                    {cellsOf(operation)[index] ?? ''}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
