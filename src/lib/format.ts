@@ -64,17 +64,35 @@ export function zeroPad(value: number, length = 2): string {
   return String(value).padStart(length, '0');
 }
 
-/** The arithmetic line under a thread row, exactly as the spec writes it. */
+/**
+ * The arithmetic line under a thread row, exactly as the spec writes it — plus the reason
+ * when consumption is not what decided the number.
+ *
+ * A cone feeds one position at a time, so a thread sitting at four positions across the line
+ * needs four cones mounted even if the job consumes half of one. When that floor wins, the
+ * division on its own looks wrong ("0.36 → 4 cones"), so the line says which rule applied.
+ */
 export function coneWorking(
   metresWithWastage: number,
   coneYieldM: number,
   rawCones: number,
-  cones: number
+  cones: number,
+  threadingCones = 0
 ): string {
-  return `${formatNumber(metresWithWastage)} m ÷ ${formatNumber(coneYieldM)} m = ${formatNumber(
-    rawCones,
-    2
-  )} → ${formatNumber(cones)} cones`;
+  const division = `${formatNumber(metresWithWastage)} m ÷ ${formatNumber(
+    coneYieldM
+  )} m = ${formatNumber(rawCones, 2)}`;
+
+  const consumptionCones = Math.max(Math.ceil(rawCones - 1e-9), 0);
+  const threadingWins = threadingCones > consumptionCones;
+
+  if (threadingWins) {
+    return `${division} → ${formatNumber(threadingCones)} cones · ${formatNumber(
+      threadingCones
+    )} positions threaded at once`;
+  }
+
+  return `${division} → ${formatNumber(cones)} cones`;
 }
 
 export { EM_DASH };

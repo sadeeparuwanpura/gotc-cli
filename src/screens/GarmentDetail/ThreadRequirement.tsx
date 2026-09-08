@@ -198,7 +198,8 @@ export function ThreadRequirement({
                     thread.metresWithWastage,
                     thread.coneYieldM,
                     thread.rawCones,
-                    thread.cones
+                    thread.cones,
+                    thread.threadingCones
                   )}
                 </td>
               </tr>

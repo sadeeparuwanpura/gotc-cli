@@ -244,6 +244,13 @@ export interface CalculationThread {
   metresOrder: number;
   metresWithWastage: number;
   rawCones: number;
+  /**
+   * Cones that must stand on the line at once — one per position slot, summed across every
+   * operation. A cone feeds one position, so a double-needle machine running the same thread
+   * on both needles needs two cones however little thread the job consumes.
+   */
+  threadingCones: number;
+  /** What to buy: the greater of consumption and the threading requirement. */
   cones: number;
   consumers: ThreadConsumer[];
 }
@@ -316,6 +323,8 @@ export interface OrderLineDTO {
   metresOrder: number;
   metresWithWastage: number;
   rawCones: number;
+  /** Cones that must stand on the line at once — one per position slot. */
+  threadingCones: number;
   cones: number;
 }
 
