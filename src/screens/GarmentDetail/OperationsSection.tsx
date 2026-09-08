@@ -147,7 +147,7 @@ export function OperationsSection({
       />
 
       {operations.length === 0 ? (
-        <div style={{ background: 'var(--paper)', border: '1px solid var(--line)' }}>
+        <div className={styles.emptyCard}>
           <EmptyState
             title="No operations yet"
             body="Add the first operation to start the sequence. Pick a machine type and the thread positions appear for you to fill."
@@ -170,7 +170,7 @@ export function OperationsSection({
               <th>#</th>
               <th>Operation</th>
               <th>Machine type</th>
-              <th style={{ textAlign: 'right' }}>Seam cm</th>
+              <th className={styles.thRight}>Seam cm</th>
               <th>Thread</th>
               <th />
             </tr>

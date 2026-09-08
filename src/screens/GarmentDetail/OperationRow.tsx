@@ -104,8 +104,7 @@ export function OperationRow({
 
         <td>
           <input
-            className={styles.seamInput}
-            style={{ textAlign: 'left' }}
+            className={styles.nameInput}
             placeholder="Name this operation"
             aria-label={`Operation ${operation.sequence} name`}
             value={name}
@@ -262,10 +261,10 @@ export function OperationRow({
                               <option value={NEW_THREAD}>+ New thread…</option>
                             </select>
                           </td>
-                          <td className="mono" style={{ color: 'var(--ink-soft)' }}>
+                          <td className={`mono ${styles.posRatio}`}>
                             {position.consumptionRatio.toFixed(1)}
                           </td>
-                          <td className="mono" style={{ fontWeight: 500 }}>
+                          <td className={`mono ${styles.posMetres}`}>
                             <Num value={position.metresPerGarment} decimals={2} />
                           </td>
                         </tr>

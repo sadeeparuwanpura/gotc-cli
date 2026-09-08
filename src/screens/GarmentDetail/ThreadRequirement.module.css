@@ -123,6 +123,10 @@
   padding: var(--gap-3) var(--cell-x-edge) var(--gap-4);
 }
 
+.metresStrong {
+  font-weight: var(--weight-medium);
+}
+
 .consumers {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

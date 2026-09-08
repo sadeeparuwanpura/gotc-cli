@@ -5,6 +5,12 @@
   border: 1px solid var(--line);
   border-top: 0;
   font-size: var(--text-body);
+  /*
+   * The five sized columns come to 746px and Operation takes what is left, so on a narrow
+   * window it collapsed to a few characters — you could not read the name you were typing.
+   * This floor keeps it at ~290px and lets the `.scrollX` wrapper scroll instead.
+   */
+  min-width: 1040px;
 }
 
 .table thead th {
@@ -15,6 +21,10 @@
   text-align: left;
   padding: var(--cell-y) var(--cell-x);
   border-bottom: 1px solid var(--line);
+}
+
+.thRight {
+  text-align: right;
 }
 
 .table tbody td {
@@ -142,6 +152,35 @@
   padding-right: 6px;
 }
 
+/* --- operation name cell ----------------------------------------------- */
+
+/**
+ * The name field borrowed `.seamInput`, which is a narrow right-aligned *numeric* control —
+ * so operation names rendered in IBM Plex Mono, against the rule that only numbers do.
+ * Same borderless-until-hover treatment, but the UI face and the full column width.
+ */
+.nameInput {
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-ui);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: var(--text-body);
+  padding: 4px 6px;
+  border-radius: var(--radius-small);
+  text-overflow: ellipsis;
+}
+
+.nameInput:hover:not(:disabled),
+.nameInput:focus {
+  border-color: var(--line);
+  background: var(--paper);
+}
+
+.nameInput::placeholder {
+  color: var(--ink-faint);
+}
+
 /* --- thread cell ------------------------------------------------------- */
 
 .threadSummary {
@@ -241,6 +280,20 @@
 
 .positionTable tr:last-child td {
   border-bottom: 0;
+}
+
+.posRatio {
+  color: var(--ink-soft);
+}
+
+.posMetres {
+  font-weight: var(--weight-medium);
+}
+
+/* The bordered card that holds the "No operations yet" empty state. */
+.emptyCard {
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 
 .threadSelect {

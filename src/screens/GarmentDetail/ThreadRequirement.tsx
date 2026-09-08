@@ -158,7 +158,7 @@ export function ThreadRequirement({
                     </span>
                   </div>
                 </td>
-                <td className={`${styles.right} mono`} style={{ fontWeight: 500 }}>
+                <td className={`${styles.right} mono ${styles.metresStrong}`}>
                   {thread.ticket}
                 </td>
                 <td className={`${styles.right} mono`}>

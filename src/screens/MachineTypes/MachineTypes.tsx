@@ -11,7 +11,12 @@ import {
   type MachineTypeInput
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { POSITIONS, type MachineTypeDTO, type PositionName } from '../../api/types';
+import {
+  POSITIONS,
+  type MachineTypeDTO,
+  type MachineTypeUsage,
+  type PositionName
+} from '../../api/types';
 import { usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { DataTable, tableStyles } from '../../components/DataTable';
@@ -75,6 +80,18 @@ function toDraft(machineType: MachineTypeDTO): Draft {
       ratioText: String(position.consumptionRatio)
     }))
   };
+}
+
+const NO_USAGE: MachineTypeUsage = { operations: 0, styles: 0 };
+
+/**
+ * `usage` was added to `MachineTypeDTO` after the first deployment, and a deployed client can
+ * be newer than the server it is talking to. Reading it blind crashed the whole screen with
+ * "Cannot read properties of undefined (reading 'operations')", so it is read through here:
+ * an older server simply reports nothing in use.
+ */
+function usageOf(machineType: MachineTypeDTO): MachineTypeUsage {
+  return machineType.usage ?? NO_USAGE;
 }
 
 /** True when the position list differs from what the record already holds. */
@@ -227,7 +244,7 @@ export function MachineTypes(): JSX.Element {
     save.mutate({ id: editing?.id ?? null, body });
   }
 
-  const editingInUse = editing !== null && editing.usage.operations > 0;
+  const editingInUse = editing !== null && usageOf(editing).operations > 0;
   const willVoidThreads =
     editing !== null && editingInUse && draft !== null && positionsChanged(draft.positions, editing);
 
@@ -396,9 +413,9 @@ export function MachineTypes(): JSX.Element {
 
           {willVoidThreads ? (
             <div className={styles.destructive} role="alert">
-              <strong>This clears thread assignments.</strong> {editing.usage.operations} operation
-              {editing.usage.operations === 1 ? '' : 's'} on {editing.usage.styles} style
-              {editing.usage.styles === 1 ? '' : 's'} use {editing.name}. Changing its positions
+              <strong>This clears thread assignments.</strong> {usageOf(editing).operations} operation
+              {usageOf(editing).operations === 1 ? '' : 's'} on {usageOf(editing).styles} style
+              {usageOf(editing).styles === 1 ? '' : 's'} use {editing.name}. Changing its positions
               replaces them, so every thread already assigned on this machine becomes unassigned
               and those operations will need reassigning before a cone order can be created.
             </div>
@@ -421,9 +438,10 @@ export function MachineTypes(): JSX.Element {
 
       <div className={styles.grid}>
         {(machineTypes.data?.items ?? []).map((machineType) => {
-          const inUse = machineType.usage.operations > 0;
+          const usage = usageOf(machineType);
+          const inUse = usage.operations > 0;
           const deleteHint = inUse
-            ? `In use on ${machineType.usage.operations} operation(s)`
+            ? `In use on ${usage.operations} operation(s)`
             : master.can
               ? undefined
               : master.hint;
@@ -511,10 +529,9 @@ export function MachineTypes(): JSX.Element {
               <div className={styles.cardFoot}>
                 {inUse ? (
                   <>
-                    Used by <Num value={machineType.usage.operations} /> operation
-                    {machineType.usage.operations === 1 ? '' : 's'} on{' '}
-                    <Num value={machineType.usage.styles} /> style
-                    {machineType.usage.styles === 1 ? '' : 's'}
+                    Used by <Num value={usage.operations} /> operation
+                    {usage.operations === 1 ? '' : 's'} on <Num value={usage.styles} /> style
+                    {usage.styles === 1 ? '' : 's'}
                   </>
                 ) : (
                   'Not used by any operation'

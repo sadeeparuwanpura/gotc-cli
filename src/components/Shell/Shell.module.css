@@ -13,7 +13,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 18px 0 0;
-  min-width: var(--min-app-w);
+  /* See `.content` — the 1180px desktop floor is gone now that the layout is responsive. */
+  min-width: 0;
 }
 
 /* A block the width of the sidebar, divided by a hairline. */
@@ -227,15 +228,22 @@
 /* --- content ---------------------------------------------------------- */
 
 /**
- * The 1180px minimum is the **whole app**, sidebar included. Setting `min-width` to the
- * full figure here as well as offsetting by the sidebar made the real minimum 1392px, so a
- * 1200px window was forced to scroll sideways by exactly the width of the sidebar — and
- * because the sidebar is `position: fixed`, it then sat on top of the content.
+ * No `min-width` any more.
+ *
+ * The spec's desktop floor put 1180px here (and on `.topBar`), which forced the whole page to
+ * scroll sideways at any narrower window. That was the intended behaviour when the tool was
+ * desktop-only. Now that the layout is responsive it is just a bug: between 901px and 1180px
+ * the shell was still 1180px wide while everything inside it had already reflowed, and
+ * because the sidebar and top bar are `position: fixed` they stayed put while the content
+ * slid under them.
+ *
+ * Wide content is handled where it occurs instead — each table scrolls inside its own
+ * `.scrollX` box.
  */
 .content {
   margin-left: var(--sidebar-w);
   padding-top: var(--top-bar-h);
-  min-width: calc(var(--min-app-w) - var(--sidebar-w));
+  min-width: 0;
 }
 
 /* --- the drawer trigger, hidden until the sidebar leaves the flow ------ */

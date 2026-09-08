@@ -241,6 +241,30 @@
 
 /* --- responsive -------------------------------------------------------- */
 
+/*
+ * The spec's sub-header had three actions and fitted the 1180px design width exactly. The
+ * approval control is a fourth, which overflowed by a few pixels at that width — so the row
+ * is allowed to wrap before it is allowed to push the page sideways.
+ */
+@media (max-width: 1180px) {
+  /*
+   * `flex: none` on the base rule means "size to your content and never shrink", so
+   * `flex-wrap` alone did nothing — there was no constraint to wrap against. Letting the
+   * row shrink is what actually makes it wrap. The identity block needs `min-width: 0` for
+   * the same reason: a flex child will not go below its content width without it.
+   */
+  .headerActions {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .identity {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 1024px) {
   /* The section rail is a desktop convenience; the sections are still in order. */
   .layout {
