@@ -109,6 +109,40 @@
   cursor: not-allowed;
 }
 
+/*
+ * The inline save icon. A commit-on-blur field saves silently, which in a dense editing
+ * table reads as "did that take?" — the icon appears only while there is something unsaved,
+ * so a column of twenty operations stays quiet until one of them is being edited.
+ */
+.commitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  width: 100%;
+}
+
+.commitRow > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.saveIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-small);
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.saveIcon:hover {
+  color: var(--paper);
+  background: var(--ok);
+}
+
 /* --- responsive -------------------------------------------------------- */
 
 @media (max-width: 700px) {
@@ -128,5 +162,10 @@
     min-height: var(--tap-target);
     /* iOS zooms the page when a focused input is under 16px. */
     font-size: 16px;
+  }
+
+  .saveIcon {
+    width: var(--tap-target);
+    height: var(--tap-target);
   }
 }

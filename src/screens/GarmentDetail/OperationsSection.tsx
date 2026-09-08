@@ -159,7 +159,7 @@ export function OperationsSection({
           <table className={styles.table}>
           <colgroup>
             <col className={styles.colSeq} />
-            <col />
+            <col className={styles.colName} />
             <col className={styles.colMachine} />
             <col className={styles.colSeam} />
             <col className={styles.colThread} />

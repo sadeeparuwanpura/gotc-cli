@@ -5,12 +5,6 @@
   border: 1px solid var(--line);
   border-top: 0;
   font-size: var(--text-body);
-  /*
-   * The five sized columns come to 746px and Operation takes what is left, so on a narrow
-   * window it collapsed to a few characters — you could not read the name you were typing.
-   * This floor keeps it at ~290px and lets the `.scrollX` wrapper scroll instead.
-   */
-  min-width: 1040px;
 }
 
 .table thead th {
@@ -52,17 +46,31 @@
   opacity: 0.45;
 }
 
+/*
+ * Column strategy, and why it is not the spec's five fixed widths.
+ *
+ * Operation was the one `auto` column, so it got whatever the other five left over — at
+ * 746px of fixed width that meant it collapsed to a few characters on a laptop, and you
+ * could not read the name you were typing. Giving it a *percentage* instead guarantees it a
+ * share at every width, and hands the leftover to Thread, which already ellipsises and is
+ * the one column that reads fine when clipped (the full string is in the expanded panel).
+ *
+ * The table now always fits its container, so nothing scrolls sideways.
+ */
 .colSeq {
   width: 52px;
 }
+.colName {
+  width: 30%;
+}
 .colMachine {
-  width: 214px;
+  width: 190px;
 }
 .colSeam {
-  width: 92px;
+  width: 84px;
 }
 .colThread {
-  width: 314px;
+  width: auto;
 }
 .colActions {
   width: 74px;

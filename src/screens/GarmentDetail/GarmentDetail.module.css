@@ -163,7 +163,8 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 168px 1fr;
+  /* Three short links — 168px was mostly empty and the table wanted the room. */
+  grid-template-columns: 132px 1fr;
   gap: var(--gap-7);
   margin-top: var(--gap-7);
   align-items: start;

@@ -1,7 +1,7 @@
 import { useEffect, useState, type DragEvent } from 'react';
 import type { MachineTypeDTO, OperationDTO, ThreadDTO } from '../../api/types';
 import { Num } from '../../components/Num';
-import { useDebouncedCallback } from '../../lib/useDebouncedCallback';
+import { CommitTextInput } from '../../components/Field';
 import { zeroPad } from '../../lib/format';
 import type { PermissionGate } from '../../auth/usePermission';
 import { NewThreadForm } from './NewThreadForm';
@@ -48,19 +48,31 @@ export function OperationRow({
   onDragEnd,
   onMove
 }: OperationRowProps): JSX.Element {
-  // Local drafts so typing stays responsive; the PATCH follows on a debounce.
-  const [name, setName] = useState(operation.name);
+  /*
+   * Text fields commit on blur, not per keystroke. Saving as you type fired a PATCH at every
+   * pause and each success invalidated the operations query — when the refetch landed it
+   * replaced what had been typed since with the older server value, so edits silently
+   * reverted. `CommitTextInput` owns its own draft and only syncs from props when unfocused.
+   * The name field also carries the small save icon, so the commit is not invisible.
+   */
   const [seam, setSeam] = useState(String(operation.seamLengthCm));
-  const [notes, setNotes] = useState(operation.notes);
+  const [seamEditing, setSeamEditing] = useState(false);
   const [newThreadFor, setNewThreadFor] = useState<string | null>(null);
 
-  useEffect(() => setName(operation.name), [operation.name]);
-  useEffect(() => setSeam(String(operation.seamLengthCm)), [operation.seamLengthCm]);
-  useEffect(() => setNotes(operation.notes), [operation.notes]);
+  useEffect(() => {
+    if (seamEditing) return;
+    setSeam(String(operation.seamLengthCm));
+  }, [operation.seamLengthCm, seamEditing]);
 
-  const pushName = useDebouncedCallback((value: string) => onPatch({ name: value }));
-  const pushNotes = useDebouncedCallback((value: string) => onPatch({ notes: value }));
-  const pushSeam = useDebouncedCallback((value: number) => onPatch({ seamLengthCm: value }));
+  function commitSeam(): void {
+    setSeamEditing(false);
+    const parsed = Number(seam.trim());
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed === operation.seamLengthCm) {
+      setSeam(String(operation.seamLengthCm));
+      return;
+    }
+    onPatch({ seamLengthCm: parsed });
+  }
 
   const seamValue = Number(seam);
   const seamInvalid = !Number.isFinite(seamValue) || seamValue <= 0;
@@ -103,17 +115,15 @@ export function OperationRow({
         </td>
 
         <td>
-          <input
+          <CommitTextInput
+            saveIcon
             className={styles.nameInput}
             placeholder="Name this operation"
-            aria-label={`Operation ${operation.sequence} name`}
-            value={name}
+            ariaLabel={`Operation ${operation.sequence} name`}
+            value={operation.name}
             disabled={!gate.can}
             {...(gate.can ? {} : { title: gate.hint })}
-            onChange={(event) => {
-              setName(event.target.value);
-              pushName(event.target.value);
-            }}
+            onCommit={(value) => onPatch({ name: value })}
           />
         </td>
 
@@ -151,10 +161,16 @@ export function OperationRow({
             value={seam}
             disabled={!gate.can}
             {...(gate.can ? {} : { title: gate.hint })}
-            onChange={(event) => {
-              setSeam(event.target.value);
-              const parsed = Number(event.target.value);
-              if (Number.isFinite(parsed) && parsed >= 0) pushSeam(parsed);
+            onChange={(event) => setSeam(event.target.value)}
+            onFocus={() => setSeamEditing(true)}
+            onBlur={commitSeam}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+              if (event.key === 'Escape') {
+                setSeam(String(operation.seamLengthCm));
+                setSeamEditing(false);
+                event.currentTarget.blur();
+              }
             }}
           />
           {seamInvalid ? <div className={styles.seamError}>must be &gt; 0</div> : null}
@@ -286,17 +302,15 @@ export function OperationRow({
 
               <div>
                 <div className={styles.notesLabel}>Operation notes</div>
-                <textarea
+                <CommitTextInput
+                  multiline
                   className={styles.notes}
                   placeholder="Stitch density, allowance, changeover note"
-                  aria-label={`Notes for operation ${operation.sequence}`}
-                  value={notes}
+                  ariaLabel={`Notes for operation ${operation.sequence}`}
+                  value={operation.notes}
                   disabled={!gate.can}
                   {...(gate.can ? {} : { title: gate.hint })}
-                  onChange={(event) => {
-                    setNotes(event.target.value);
-                    pushNotes(event.target.value);
-                  }}
+                  onCommit={(value) => onPatch({ notes: value })}
                 />
                 <div className={styles.operationTotal}>
                   <span>Operation total</span>

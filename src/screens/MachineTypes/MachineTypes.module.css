@@ -204,3 +204,42 @@
     height: 32px;
   }
 }
+
+/* --- colour picker ----------------------------------------------------- */
+
+.colourRow {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-4);
+  flex-wrap: wrap;
+}
+
+/* Shows the parsed colour, so a half-typed code is visibly not applied yet. */
+.colourPreview {
+  width: 26px;
+  height: 22px;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--line);
+  background: var(--swatch-colour);
+  flex: none;
+}
+
+.colourCode {
+  width: 108px;
+  text-transform: uppercase;
+}
+
+/* The machine colour, shown as data rather than only as decoration. */
+.headSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-small);
+  background: var(--swatch-colour);
+  flex: none;
+}
+
+.colourTag {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-faint);
+}
