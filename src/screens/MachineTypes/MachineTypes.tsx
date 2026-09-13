@@ -29,10 +29,10 @@ import listStyles from '../../components/ListFilter.module.css';
 import styles from './MachineTypes.module.css';
 
 /**
- * The six documented machine-type colours, offered as one-click presets. The spec says not to
- * invent additional colours, so these stay the default vocabulary — but the field beside them
- * accepts any hex code, because a factory adding a seventh machine type needs a seventh
- * colour and picking one of the six again would make two machines indistinguishable.
+ * The six documented machine-type colours, picked by swatch. The colour is the machine's
+ * token — the border on its card, the stripe on an expanded operation, the legend beside the
+ * operations heading — and it is chosen, never typed: the hex itself is not something the
+ * factory reads, so no code for it appears on this screen.
  */
 const PALETTE = [
   { colour: '#2F5BD0', name: 'Overlock blue' },
@@ -85,8 +85,9 @@ function toDraft(machineType: MachineTypeDTO): Draft {
 }
 
 /**
- * Accepts `#2F5BD0`, `2f5bd0` and the three-digit `#abc` shorthand, returning the six-digit
- * upper-case form the server stores — or null when it is not a colour yet.
+ * Normalises a stored colour to the six-digit upper-case form the palette is written in, so a
+ * record saved as `#2f5bd0` still shows its swatch as the selected one. Returns null if the
+ * record holds something that is not a colour at all, which the submit guard then reports.
  */
 function normaliseHex(value: string): string | null {
   const raw = value.trim().replace(/^#/, '');
@@ -322,42 +323,22 @@ export function MachineTypes(): JSX.Element {
           </div>
 
           <div className={styles.colourField}>
-            <Field
-              label="Colour"
-              hint="Used for the machine token everywhere it appears — pick one or type a hex code"
-            >
-              <div className={styles.colourRow}>
-                <div className={styles.swatches}>
-                  {PALETTE.map((entry) => (
-                    <button
-                      key={entry.colour}
-                      type="button"
-                      title={`${entry.name} · ${entry.colour}`}
-                      aria-label={`${entry.name} ${entry.colour}`}
-                      aria-pressed={normaliseHex(draft.colour) === entry.colour}
-                      className={`${styles.swatch} ${
-                        normaliseHex(draft.colour) === entry.colour ? styles.swatchActive : ''
-                      }`}
-                      style={{ ['--swatch-colour' as string]: entry.colour }}
-                      onClick={() => setDraft({ ...draft, colour: entry.colour })}
-                    />
-                  ))}
-                </div>
-
-                {/* Any hex code, not just the six. The preview shows what was actually parsed. */}
-                <span
-                  className={styles.colourPreview}
-                  style={{ ['--swatch-colour' as string]: normaliseHex(draft.colour) ?? 'transparent' }}
-                  aria-hidden="true"
-                />
-                <input
-                  className={`${fieldStyles.input} ${fieldStyles.mono} ${styles.colourCode}`}
-                  value={draft.colour}
-                  aria-label="Colour hex code"
-                  placeholder="#2F5BD0"
-                  maxLength={7}
-                  onChange={(event) => setDraft({ ...draft, colour: event.target.value })}
-                />
+            <Field label="Colour" hint="Used for the machine token everywhere it appears">
+              <div className={styles.swatches}>
+                {PALETTE.map((entry) => (
+                  <button
+                    key={entry.colour}
+                    type="button"
+                    title={entry.name}
+                    aria-label={entry.name}
+                    aria-pressed={normaliseHex(draft.colour) === entry.colour}
+                    className={`${styles.swatch} ${
+                      normaliseHex(draft.colour) === entry.colour ? styles.swatchActive : ''
+                    }`}
+                    style={{ ['--swatch-colour' as string]: entry.colour }}
+                    onClick={() => setDraft({ ...draft, colour: entry.colour })}
+                  />
+                ))}
               </div>
             </Field>
           </div>
@@ -493,12 +474,10 @@ export function MachineTypes(): JSX.Element {
                 <span
                   className={styles.headSwatch}
                   style={{ ['--swatch-colour' as string]: machineType.colour }}
-                  title={machineType.colour}
                   aria-hidden="true"
                 />
                 <span className={styles.name}>{machineType.name}</span>
                 <span className={styles.code}>{machineType.code}</span>
-                <span className={styles.colourTag}>{machineType.colour}</span>
                 <span className={styles.threads}>
                   <span className={styles.threadCount}>{machineType.totalThreads}</span> threads
                 </span>

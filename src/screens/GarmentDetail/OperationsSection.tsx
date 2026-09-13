@@ -163,6 +163,7 @@ export function OperationsSection({
             <col className={styles.colMachine} />
             <col className={styles.colSeam} />
             <col className={styles.colThread} />
+            <col className={styles.colCode} />
             <col className={styles.colActions} />
           </colgroup>
           <thead>
@@ -172,6 +173,7 @@ export function OperationsSection({
               <th>Machine type</th>
               <th className={styles.thRight}>Seam cm</th>
               <th>Thread</th>
+              <th>Colour code</th>
               <th />
             </tr>
           </thead>

@@ -78,6 +78,13 @@ export function OperationRow({
   const seamInvalid = !Number.isFinite(seamValue) || seamValue <= 0;
   const machineType = machineTypes.find((entry) => entry.id === operation.machineTypeId) ?? null;
 
+  /*
+   * The shade codes the floor pulls a cone by, already de-duplicated and ordered by the
+   * server's one formatter. `?? []` because a deployed client can be newer than the server it
+   * talks to, and dereferencing a field the API does not send yet takes the screen down.
+   */
+  const codes = operation.threadCodes ?? [];
+
   return (
     <>
       <tr
@@ -188,6 +195,20 @@ export function OperationRow({
         </td>
 
         <td>
+          <div className={styles.codeCell}>
+            {codes.length === 0 ? (
+              <span className={styles.codeNone}>—</span>
+            ) : (
+              codes.map((code) => (
+                <span key={code} className={styles.codeTag} title={`Thread colour code ${code}`}>
+                  {code}
+                </span>
+              ))
+            )}
+          </div>
+        </td>
+
+        <td>
           <div className={styles.actionCell}>
             <button
               type="button"
@@ -213,7 +234,7 @@ export function OperationRow({
 
       {expanded ? (
         <tr className={styles.panelRow}>
-          <td colSpan={6}>
+          <td colSpan={7}>
             <div
               className={styles.panel}
               style={{ ['--machine-colour' as string]: machineType?.colour ?? 'var(--line)' }}

@@ -56,24 +56,31 @@
  * the one column that reads fine when clipped (the full string is in the expanded panel).
  *
  * The table now always fits its container, so nothing scrolls sideways.
+ *
+ * Colour code was added as a seventh column and had to come out of the others rather than out
+ * of the container. Machine, seam and actions each gave up a little; Operation keeps the
+ * largest share, because it is the field that was too narrow to type in before.
  */
 .colSeq {
-  width: 52px;
+  width: 48px;
 }
 .colName {
-  width: 30%;
+  width: 28%;
 }
 .colMachine {
-  width: 190px;
+  width: 162px;
 }
 .colSeam {
-  width: 84px;
+  width: 76px;
 }
 .colThread {
   width: auto;
 }
+.colCode {
+  width: 104px;
+}
 .colActions {
-  width: 74px;
+  width: 72px;
 }
 
 /* --- # cell ------------------------------------------------------------ */
@@ -211,6 +218,40 @@
   border-radius: var(--radius-small);
   padding: 0 5px;
   white-space: nowrap;
+}
+
+/* --- colour code cell --------------------------------------------------- */
+
+/*
+ * The shade codes this operation pulls, one chip each. The floor fetches a cone off the rack
+ * by its code, so it gets a column of its own instead of being read out of the thread string.
+ */
+.codeCell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.codeTag {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: 1.6;
+  color: var(--ink-2);
+  /* Border-only, like the machine-type code chip — a fill would blend into the row on hover. */
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codeNone {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta-lg);
+  color: var(--ink-faint);
 }
 
 /* --- actions ----------------------------------------------------------- */
@@ -391,6 +432,20 @@
 }
 
 /* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  /*
+   * Seven fixed columns plus the sidebar leave Thread almost nothing on a laptop. Machine and
+   * Colour code give back what they can spare — a machine name ellipsises in its select and a
+   * shade code is rarely more than five characters — so the thread summary stays readable.
+   */
+  .colMachine {
+    width: 138px;
+  }
+  .colCode {
+    width: 88px;
+  }
+}
 
 @media (max-width: 1024px) {
   /* Operation notes drop below the position table rather than beside it. */

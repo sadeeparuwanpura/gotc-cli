@@ -312,6 +312,11 @@ export interface OperationDTO {
    * from the same formatter the cone order uses. An unassigned position reads "—".
    */
   threadCells: string[];
+  /**
+   * The distinct shade codes this operation pulls — `["C9573", "White"]` — in position order,
+   * for the operations table's Colour code column. Empty until a thread is assigned.
+   */
+  threadCodes: string[];
   positions: OperationPositionDTO[];
 }
 
