@@ -433,17 +433,28 @@
 
 /* --- responsive -------------------------------------------------------- */
 
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
   /*
-   * Seven fixed columns plus the sidebar leave Thread almost nothing on a laptop. Machine and
-   * Colour code give back what they can spare — a machine name ellipsises in its select and a
-   * shade code is rarely more than five characters — so the thread summary stays readable.
+   * Seven columns plus the sidebar leave Thread almost nothing from here down — measured at
+   * 69px at the 1180px design width, which is about six characters. Every other column gives
+   * back what it can spare: a machine name ellipsises inside its select, a shade code is
+   * rarely more than five characters, and seam and the two icon buttons were padded. Operation
+   * gives up the least, because it is the field that was too narrow to type in before.
    */
+  .colName {
+    width: 26%;
+  }
   .colMachine {
-    width: 138px;
+    width: 128px;
+  }
+  .colSeam {
+    width: 68px;
   }
   .colCode {
-    width: 88px;
+    width: 84px;
+  }
+  .colActions {
+    width: 68px;
   }
 }
 
