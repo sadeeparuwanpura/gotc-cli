@@ -19,7 +19,6 @@ export function NewThreadForm({ onCreated, onCancel }: NewThreadFormProps): JSX.
   const [brand, setBrand] = useState('');
   const [ticket, setTicket] = useState('');
   const [composition, setComposition] = useState('');
-  const [colour, setColour] = useState('White');
   const [coneYield, setConeYield] = useState('5000');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -47,7 +46,6 @@ export function NewThreadForm({ onCreated, onCancel }: NewThreadFormProps): JSX.
         brand: brand.trim(),
         ticket: ticketValue,
         composition: composition.trim() === '' ? 'Unspecified' : composition.trim(),
-        colour: colour.trim() === '' ? 'White' : colour.trim(),
         coneYieldM: yieldValue
       });
       onCreated(thread);
@@ -83,14 +81,6 @@ export function NewThreadForm({ onCreated, onCancel }: NewThreadFormProps): JSX.
             className={fieldStyles.input}
             value={composition}
             onChange={(event) => setComposition(event.target.value)}
-          />
-        </Field>
-        <Field label="Colour" htmlFor="nt-colour">
-          <input
-            id="nt-colour"
-            className={fieldStyles.input}
-            value={colour}
-            onChange={(event) => setColour(event.target.value)}
           />
         </Field>
         <Field label="Cone yield m" htmlFor="nt-yield">

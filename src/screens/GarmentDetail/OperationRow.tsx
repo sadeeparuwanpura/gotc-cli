@@ -1,13 +1,22 @@
-import { useEffect, useState, type DragEvent } from 'react';
-import type { MachineTypeDTO, OperationDTO, ThreadDTO } from '../../api/types';
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import type { MachineTypeDTO, OperationCompleteness, OperationDTO, ThreadDTO } from '../../api/types';
 import { Num } from '../../components/Num';
 import { CommitTextInput } from '../../components/Field';
-import { zeroPad } from '../../lib/format';
+import { formatNumber, zeroPad } from '../../lib/format';
 import type { PermissionGate } from '../../auth/usePermission';
 import { NewThreadForm } from './NewThreadForm';
 import styles from './Operations.module.css';
 
 const NEW_THREAD = '__new__';
+
+/** "(2 threads)" only appears when the server actually wrote it — a plain string split. */
+const THREADS_MARKER = '(2 threads)';
+
+interface PositionPatch {
+  threadId?: string | null;
+  threadsPerPosition?: 1 | 2;
+  colour?: string | null;
+}
 
 interface OperationRowProps {
   operation: OperationDTO;
@@ -18,8 +27,14 @@ interface OperationRowProps {
   flashing: boolean;
   dragging: boolean;
   onToggle: () => void;
-  onPatch: (patch: { name?: string; machineTypeId?: string | null; seamLengthCm?: number; notes?: string }) => void;
-  onAssignThread: (positionId: string, threadId: string | null) => void;
+  onPatch: (patch: {
+    name?: string;
+    machineTypeId?: string | null;
+    seamLengthCm?: number;
+    notes?: string;
+    colourCode?: string;
+  }) => void;
+  onPositionPatch: (positionId: string, patch: PositionPatch) => void;
   onThreadCreated: (positionId: string, thread: ThreadDTO) => void;
   onDelete: () => void;
   onDragStart: (event: DragEvent<HTMLTableRowElement>) => void;
@@ -27,6 +42,24 @@ interface OperationRowProps {
   onDrop: (event: DragEvent<HTMLTableRowElement>) => void;
   onDragEnd: () => void;
   onMove: (direction: -1 | 1) => void;
+}
+
+/** Highlights the literal "(2 threads)" marker the server writes into the summary string. */
+function renderSummary(summary: string): ReactNode {
+  if (!summary.includes(THREADS_MARKER)) return summary;
+  const parts = summary.split(THREADS_MARKER);
+  const nodes: ReactNode[] = [];
+  parts.forEach((part, index) => {
+    nodes.push(<span key={`text-${index}`}>{part}</span>);
+    if (index < parts.length - 1) {
+      nodes.push(
+        <span key={`marker-${index}`} className={styles.threadsMarker}>
+          {THREADS_MARKER}
+        </span>
+      );
+    }
+  });
+  return nodes;
 }
 
 export function OperationRow({
@@ -39,7 +72,7 @@ export function OperationRow({
   dragging,
   onToggle,
   onPatch,
-  onAssignThread,
+  onPositionPatch,
   onThreadCreated,
   onDelete,
   onDragStart,
@@ -79,11 +112,27 @@ export function OperationRow({
   const machineType = machineTypes.find((entry) => entry.id === operation.machineTypeId) ?? null;
 
   /*
-   * The shade codes the floor pulls a cone by, already de-duplicated and ordered by the
-   * server's one formatter. `?? []` because a deployed client can be newer than the server it
-   * talks to, and dereferencing a field the API does not send yet takes the screen down.
+   * A deployed client can be newer than the server it talks to, and dereferencing a field the
+   * API does not send yet takes the screen down — fall back to the old single-chip reading.
    */
-  const codes = operation.threadCodes ?? [];
+  const completeness: OperationCompleteness = operation.completeness ?? {
+    noMachineType: !operation.machineTypeId,
+    positionsWithoutThread: 0,
+    positionsWithoutColour: 0
+  };
+
+  const chips: string[] = [];
+  if (completeness.noMachineType) chips.push('no machine');
+  if (completeness.positionsWithoutThread > 0) chips.push('incomplete');
+  if (operation.positions.length > 0 && completeness.positionsWithoutColour === operation.positions.length) {
+    chips.push('no colour code');
+  } else if (completeness.positionsWithoutColour > 0) {
+    chips.push(
+      completeness.positionsWithoutColour === 1
+        ? '1 position has no colour'
+        : `${completeness.positionsWithoutColour} positions have no colour`
+    );
+  }
 
   return (
     <>
@@ -184,28 +233,36 @@ export function OperationRow({
         </td>
 
         <td>
-          <div className={styles.threadSummary}>
-            {operation.threadSummary || (operation.machineTypeId ? '' : 'No machine type selected')}
-            {!operation.isComplete ? (
-              <span className={styles.incomplete}>
-                {operation.machineTypeId ? 'incomplete' : 'no machine'}
-              </span>
+          <div className={styles.threadCell}>
+            <div className={styles.threadSummary}>
+              {renderSummary(operation.threadSummary) || (operation.machineTypeId ? '' : 'No machine type selected')}
+            </div>
+            {chips.length > 0 ? (
+              <div className={styles.completenessChips}>
+                {chips.map((chip) => (
+                  <span key={chip} className={styles.incomplete}>
+                    {chip}
+                  </span>
+                ))}
+              </div>
             ) : null}
           </div>
         </td>
 
         <td>
-          <div className={styles.codeCell}>
-            {codes.length === 0 ? (
-              <span className={styles.codeNone}>—</span>
-            ) : (
-              codes.map((code) => (
-                <span key={code} className={styles.codeTag} title={`Thread colour code ${code}`}>
-                  {code}
-                </span>
-              ))
-            )}
-          </div>
+          <CommitTextInput
+            className={styles.colourInput}
+            placeholder="Colour"
+            title={
+              gate.can
+                ? "Colour code for every position on this operation. Override one position in the thread panel."
+                : gate.hint
+            }
+            ariaLabel={`Colour code for operation ${operation.sequence}`}
+            value={operation.colourCode ?? ''}
+            disabled={!gate.can}
+            onCommit={(value) => onPatch({ colourCode: value.toUpperCase() })}
+          />
         </td>
 
         <td>
@@ -258,54 +315,119 @@ export function OperationRow({
                         <th>Position</th>
                         <th>Count</th>
                         <th>Thread</th>
+                        <th>Threads</th>
+                        <th>Colour</th>
                         <th>Ratio m/m</th>
                         <th>m per garment</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {operation.positions.map((position) => (
-                        <tr key={position.id}>
-                          <td className="mono">{position.position}</td>
-                          <td className="mono">{position.count}</td>
-                          <td>
-                            <select
-                              className={styles.threadSelect}
-                              value={
-                                newThreadFor === position.id ? NEW_THREAD : position.threadId ?? ''
-                              }
-                              disabled={!gate.can}
-                              aria-label={`Thread at ${position.position}`}
-                              {...(gate.can ? {} : { title: gate.hint })}
-                              onChange={(event) => {
-                                if (event.target.value === NEW_THREAD) {
-                                  setNewThreadFor(position.id);
-                                  return;
+                      {operation.positions.map((position) => {
+                        const threadsPerPosition = position.threadsPerPosition ?? 1;
+                        const isBobbin = position.position === 'BOBBIN';
+
+                        return (
+                          <tr key={position.id}>
+                            <td className="mono">{position.position}</td>
+                            <td className="mono">{position.count}</td>
+                            <td>
+                              <select
+                                className={styles.threadSelect}
+                                value={
+                                  newThreadFor === position.id ? NEW_THREAD : position.threadId ?? ''
                                 }
-                                setNewThreadFor(null);
-                                onAssignThread(
-                                  position.id,
-                                  event.target.value === '' ? null : event.target.value
-                                );
-                              }}
-                            >
-                              <option value="">— unassigned —</option>
-                              {threads.map((thread) => (
-                                <option key={thread.id} value={thread.id}>
-                                  {thread.ticket} {thread.brand} · {thread.composition} ·{' '}
-                                  {thread.colour}
-                                </option>
-                              ))}
-                              <option value={NEW_THREAD}>+ New thread…</option>
-                            </select>
-                          </td>
-                          <td className={`mono ${styles.posRatio}`}>
-                            {position.consumptionRatio.toFixed(1)}
-                          </td>
-                          <td className={`mono ${styles.posMetres}`}>
-                            <Num value={position.metresPerGarment} decimals={2} />
-                          </td>
-                        </tr>
-                      ))}
+                                disabled={!gate.can}
+                                aria-label={`Thread at ${position.position}`}
+                                {...(gate.can ? {} : { title: gate.hint })}
+                                onChange={(event) => {
+                                  if (event.target.value === NEW_THREAD) {
+                                    setNewThreadFor(position.id);
+                                    return;
+                                  }
+                                  setNewThreadFor(null);
+                                  onPositionPatch(position.id, {
+                                    threadId: event.target.value === '' ? null : event.target.value
+                                  });
+                                }}
+                              >
+                                <option value="">— unassigned —</option>
+                                {threads.map((thread) => (
+                                  <option key={thread.id} value={thread.id}>
+                                    {thread.ticket} {thread.brand} · {thread.composition} ·{' '}
+                                    {formatNumber(thread.coneYieldM)} m
+                                  </option>
+                                ))}
+                                <option value={NEW_THREAD}>+ New thread…</option>
+                              </select>
+                            </td>
+                            <td>
+                              {isBobbin ? (
+                                <span
+                                  className={styles.bobbinFixed}
+                                  title="A bobbin always carries one thread."
+                                >
+                                  1
+                                </span>
+                              ) : (
+                                <div className={styles.threadsToggle}>
+                                  {([1, 2] as const).map((value) => (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      className={`${styles.threadsButton} ${
+                                        threadsPerPosition === value ? styles.threadsButtonActive : ''
+                                      }`}
+                                      aria-pressed={threadsPerPosition === value}
+                                      disabled={!gate.can}
+                                      aria-disabled={!gate.can || undefined}
+                                      title={
+                                        !gate.can
+                                          ? gate.hint
+                                          : value === 2
+                                            ? 'Run two threads through this needle, looper or spreader to fully cover the stitch.'
+                                            : undefined
+                                      }
+                                      onClick={() => {
+                                        if (threadsPerPosition !== value) {
+                                          onPositionPatch(position.id, { threadsPerPosition: value });
+                                        }
+                                      }}
+                                    >
+                                      {value}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <CommitTextInput
+                                className={styles.colourOverrideInput}
+                                placeholder={operation.colourCode || 'Colour'}
+                                title={
+                                  gate.can
+                                    ? "Leave blank to use the operation's colour code."
+                                    : gate.hint
+                                }
+                                ariaLabel={`Colour override at ${position.position}`}
+                                value={position.colourOverride ?? ''}
+                                disabled={!gate.can}
+                                onCommit={(value) => {
+                                  const trimmed = value.trim();
+                                  onPositionPatch(position.id, {
+                                    colour: trimmed === '' ? null : trimmed.toUpperCase()
+                                  });
+                                }}
+                              />
+                            </td>
+                            <td className={`mono ${styles.posRatio}`}>
+                              {position.consumptionRatio.toFixed(1)}
+                            </td>
+                            <td className={`mono ${styles.posMetres}`}>
+                              <Num value={position.metresPerGarment} decimals={2} />
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 ) : null}

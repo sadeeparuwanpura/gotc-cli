@@ -63,8 +63,10 @@ src/
 
 ## What not to build in phase 1
 
-No PDF service (the browser prints), no file uploads, no notifications, no audit log, no
-soft-delete UI, no i18n, no CI, no Docker.
+No PDF service (the browser prints), no notifications, no audit log, no soft-delete UI, no
+i18n, no CI, no Docker. No file uploads to the server: the Excel import (CR-GOTC-01) is read
+in the browser with `read-excel-file`, loaded on demand, and sent to the server as JSON rows
+that the server checks.
 Note anything that feels missing in `NOTES.md` rather than building it unasked.
 
 **The "no mobile layout" rule was lifted.** The handoff spec called for a desktop-only tool at

@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import {
   createOperation,
   deleteOperation,
+  downloadOperationsTemplate,
   reorderOperations,
   updateOperation,
   updateOperationThread
@@ -14,6 +15,7 @@ import { Button } from '../../components/Button';
 import { MachineLegend } from '../../components/MachineToken';
 import { EmptyState, SectionHead } from '../../components/Screen';
 import type { MachineTypeDTO, OperationDTO, ThreadDTO } from '../../api/types';
+import { ImportOperations } from './ImportOperations';
 import { OperationRow } from './OperationRow';
 import styles from './Operations.module.css';
 
@@ -45,6 +47,19 @@ export function OperationsSection({
   const queryClient = useQueryClient();
   const [dragId, setDragId] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFocusUpload, setImportFocusUpload] = useState(false);
+
+  function openImport(focusUpload: boolean): void {
+    setImportFocusUpload(focusUpload);
+    setImportOpen(true);
+  }
+
+  function downloadTemplate(): void {
+    downloadOperationsTemplate(garmentId).catch((caught: unknown) => {
+      onError(caught instanceof ApiError ? caught.message : 'The template could not be downloaded.');
+    });
+  }
 
   /** Any change to an operation can move a cone count, so the calculation is refetched. */
   function invalidate(): void {
@@ -60,15 +75,23 @@ export function OperationsSection({
   const patch = useMutation({
     mutationFn: (input: {
       id: string;
-      patch: { name?: string; machineTypeId?: string | null; seamLengthCm?: number; notes?: string };
+      patch: {
+        name?: string;
+        machineTypeId?: string | null;
+        seamLengthCm?: number;
+        notes?: string;
+        colourCode?: string;
+      };
     }) => updateOperation(input.id, input.patch),
     onSuccess: invalidate,
     onError: (caught) => report(caught, 'That change could not be saved.')
   });
 
   const assign = useMutation({
-    mutationFn: (input: { id: string; positionId: string; threadId: string | null }) =>
-      updateOperationThread(input.id, input.positionId, input.threadId),
+    mutationFn: (input: {
+      id: string;
+      body: { positionId: string; threadId?: string | null; threadsPerPosition?: 1 | 2; colour?: string | null };
+    }) => updateOperationThread(input.id, input.body),
     onSuccess: invalidate,
     onError: (caught) => report(caught, 'The thread could not be assigned.')
   });
@@ -146,12 +169,59 @@ export function OperationsSection({
         }
       />
 
+      {importOpen ? (
+        <ImportOperations
+          garmentId={garmentId}
+          operationCount={operations.length}
+          gate={gate}
+          focusUpload={importFocusUpload}
+          onClose={() => setImportOpen(false)}
+          onNotice={onNotice}
+        />
+      ) : null}
+
       {operations.length === 0 ? (
         <div className={styles.emptyCard}>
           <EmptyState
             title="No operations yet"
-            body="Add the first operation to start the sequence. Pick a machine type and the thread positions appear for you to fill."
-            action={addButton}
+            body="Create the operation breakdown in one of two ways."
+            action={
+              <div className={styles.emptyChoices}>
+                <div className={styles.emptyChoice}>
+                  <div className={styles.emptyChoiceTitle}>Manual entry</div>
+                  <p className={styles.emptyChoiceBody}>
+                    Add operations one at a time in the table. Pick a machine type and the thread
+                    positions appear for you to fill.
+                  </p>
+                  {addButton}
+                </div>
+                <div className={styles.emptyChoice}>
+                  <div className={styles.emptyChoiceTitle}>Auto fill from Excel</div>
+                  <p className={styles.emptyChoiceBody}>
+                    Fill the GOTC template in Excel and upload it. Every row is checked before
+                    anything is saved.
+                  </p>
+                  <div className={styles.emptyChoiceActions}>
+                    <Button
+                      variant="outline"
+                      onClick={downloadTemplate}
+                      disabled={!gate.can}
+                      {...(gate.can ? {} : { title: gate.hint })}
+                    >
+                      Download template
+                    </Button>
+                    <Button
+                      variant="invert"
+                      onClick={() => openImport(true)}
+                      disabled={!gate.can}
+                      {...(gate.can ? {} : { title: gate.hint })}
+                    >
+                      Upload filled sheet
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            }
           />
         </div>
       ) : (
@@ -190,12 +260,12 @@ export function OperationsSection({
                 dragging={dragId === operation.id}
                 onToggle={() => onToggleExpanded(operation.id)}
                 onPatch={(body) => patch.mutate({ id: operation.id, patch: body })}
-                onAssignThread={(positionId, threadId) =>
-                  assign.mutate({ id: operation.id, positionId, threadId })
+                onPositionPatch={(positionId, patchBody) =>
+                  assign.mutate({ id: operation.id, body: { positionId, ...patchBody } })
                 }
                 onThreadCreated={(positionId, thread) => {
                   void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
-                  assign.mutate({ id: operation.id, positionId, threadId: thread.id });
+                  assign.mutate({ id: operation.id, body: { positionId, threadId: thread.id } });
                   onNotice(
                     `${thread.ticket} ${thread.brand} added to the thread library and assigned.`
                   );
@@ -225,14 +295,24 @@ export function OperationsSection({
 
       {operations.length > 0 ? (
         <div className={styles.tableFooter}>
-          <Button
-            variant="invert"
-            onClick={() => add.mutate()}
-            disabled={!gate.can || add.isPending}
-            {...(gate.can ? {} : { title: gate.hint })}
-          >
-            + Add operation
-          </Button>
+          <div className={styles.tableFooterButtons}>
+            <Button
+              variant="invert"
+              onClick={() => add.mutate()}
+              disabled={!gate.can || add.isPending}
+              {...(gate.can ? {} : { title: gate.hint })}
+            >
+              + Add operation
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => openImport(false)}
+              disabled={!gate.can}
+              {...(gate.can ? {} : { title: gate.hint })}
+            >
+              Import from Excel
+            </Button>
+          </div>
           <span className={styles.changeovers}>
             Drag a row to resequence. Machine changeovers:{' '}
             <span className={styles.changeoverCount}>{machineChangeovers}</span>

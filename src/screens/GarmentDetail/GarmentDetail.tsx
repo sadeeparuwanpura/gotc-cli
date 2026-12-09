@@ -27,6 +27,7 @@ import { GarmentStatusPill } from '../../components/StatusPill';
 import { formatDate } from '../../lib/format';
 import { noticeState, useRouteNotice } from '../../lib/notice';
 import type { IncompleteOperationRef } from '../../api/types';
+import { MachineSetup } from './MachineSetup';
 import { OperationsSection } from './OperationsSection';
 import { ThreadRequirement } from './ThreadRequirement';
 import styles from './GarmentDetail.module.css';
@@ -328,6 +329,7 @@ export function GarmentDetail(): JSX.Element {
               ['Garment information', 'garment-information', null],
               ['Fabrics', 'fabrics', record.fabrics.length],
               ['Operations', 'operations', figures.operationCount],
+              ['Machine setup', 'machine-setup', null],
               ['Thread requirement', 'thread-requirement', figures.threadCount]
             ].map(([label, anchor, count]) => (
               <button
@@ -427,6 +429,14 @@ export function GarmentDetail(): JSX.Element {
               expandedIds={expandedIds}
               onToggleExpanded={toggleExpanded}
               onNotice={setNotice}
+              onError={setError}
+            />
+
+            <MachineSetup
+              garmentId={record.id}
+              calculation={figures}
+              operations={operations.data ?? []}
+              gate={operationsGate}
               onError={setError}
             />
 

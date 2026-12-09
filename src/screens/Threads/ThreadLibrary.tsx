@@ -21,7 +21,7 @@ import type { ThreadDTO } from '../../api/types';
 import listStyles from '../../components/ListFilter.module.css';
 import styles from './ThreadLibrary.module.css';
 
-const COLUMNS = 8;
+const COLUMNS = 7;
 
 /** Ticket is inverse weight — a higher ticket is a finer thread. */
 const TICKET_MIN = 8;
@@ -33,7 +33,6 @@ interface Draft {
   brand: string;
   ticketText: string;
   composition: string;
-  colour: string;
   coneYieldText: string;
   unitPriceText: string;
 }
@@ -42,7 +41,6 @@ const BLANK: Draft = {
   brand: '',
   ticketText: '',
   composition: '',
-  colour: 'White',
   coneYieldText: '5000',
   unitPriceText: ''
 };
@@ -52,7 +50,6 @@ function toDraft(thread: ThreadDTO): Draft {
     brand: thread.brand,
     ticketText: String(thread.ticket),
     composition: thread.composition,
-    colour: thread.colour,
     coneYieldText: String(thread.coneYieldM),
     unitPriceText: thread.unitPrice === 0 ? '' : String(thread.unitPrice)
   };
@@ -164,7 +161,6 @@ export function ThreadLibrary(): JSX.Element {
         brand: draft.brand.trim(),
         ticket,
         composition: draft.composition.trim(),
-        colour: draft.colour.trim() === '' ? 'White' : draft.colour.trim(),
         coneYieldM,
         unitPrice
       }
@@ -236,14 +232,6 @@ export function ThreadLibrary(): JSX.Element {
                 onChange={(event) => setDraft({ ...draft, composition: event.target.value })}
               />
             </Field>
-            <Field label="Colour" htmlFor="thread-colour">
-              <input
-                id="thread-colour"
-                className={fieldStyles.input}
-                value={draft.colour}
-                onChange={(event) => setDraft({ ...draft, colour: event.target.value })}
-              />
-            </Field>
             <Field label="Cone yield m" htmlFor="thread-yield">
               <input
                 id="thread-yield"
@@ -271,8 +259,8 @@ export function ThreadLibrary(): JSX.Element {
       <div className={listStyles.filterBar}>
         <input
           className={listStyles.searchInput}
-          placeholder="Search brand, composition or colour"
-          aria-label="Search brand, composition or colour"
+          placeholder="Search brand or composition"
+          aria-label="Search brand or composition"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -287,7 +275,6 @@ export function ThreadLibrary(): JSX.Element {
             <th>Brand</th>
             <th className={tableStyles.right}>Ticket</th>
             <th>Composition</th>
-            <th>Colour</th>
             <th className={tableStyles.right}>Cone yield m</th>
             <th className={tableStyles.right}>Unit price</th>
             <th>Usage</th>
@@ -323,7 +310,6 @@ export function ThreadLibrary(): JSX.Element {
                   <Num value={thread.ticket} />
                 </td>
                 <td data-label="Composition">{thread.composition}</td>
-                <td data-label="Colour">{thread.colour}</td>
                 <td data-label="Cone yield m" className={`${tableStyles.right} ${tableStyles.mono}`}>
                   <Num value={thread.coneYieldM} />
                 </td>

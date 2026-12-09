@@ -71,20 +71,24 @@ export function zeroPad(value: number, length = 2): string {
  * A cone feeds one position at a time, so a thread sitting at four positions across the line
  * needs four cones mounted even if the job consumes half of one. When that floor wins, the
  * division on its own looks wrong ("0.36 → 4 cones"), so the line says which rule applied.
+ *
+ * `consumptionCones` — ceil(rawCones) with the 1e-9 guard — comes from the server; the client
+ * must not call `Math.ceil` on a cone count itself. An older server that does not send it yet
+ * means the floor is treated as not winning, rather than recomputing the figure here.
  */
 export function coneWorking(
   metresWithWastage: number,
   coneYieldM: number,
   rawCones: number,
   cones: number,
-  threadingCones = 0
+  threadingCones = 0,
+  consumptionCones?: number
 ): string {
   const division = `${formatNumber(metresWithWastage)} m ÷ ${formatNumber(
     coneYieldM
   )} m = ${formatNumber(rawCones, 2)}`;
 
-  const consumptionCones = Math.max(Math.ceil(rawCones - 1e-9), 0);
-  const threadingWins = threadingCones > consumptionCones;
+  const threadingWins = consumptionCones !== undefined && threadingCones > consumptionCones;
 
   if (threadingWins) {
     return `${division} → ${formatNumber(threadingCones)} cones · ${formatNumber(

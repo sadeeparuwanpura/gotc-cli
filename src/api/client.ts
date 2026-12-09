@@ -84,12 +84,49 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return payload as T;
 }
 
+/**
+ * A file download — the template `.xlsx`. Same base URL, credentials and error envelope as
+ * `request`, but reads the body as a `Blob` instead of JSON and carries the server's
+ * `Content-Disposition` filename along for the `<a download>` that triggers the save.
+ */
+async function requestBlob(path: string): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}${path}`, { credentials: 'include' });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') {
+      throw cause;
+    }
+    throw new ApiError(0, 'INTERNAL', 'Could not reach the server. Is it running on port 4000?');
+  }
+
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    if (isErrorBody(payload)) {
+      throw new ApiError(
+        response.status,
+        payload.error.code,
+        payload.error.message,
+        payload.error.details
+      );
+    }
+    throw new ApiError(response.status, 'INTERNAL', 'Something went wrong on the server.');
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ?? 'download.xlsx';
+
+  return { blob: await response.blob(), filename };
+}
+
 export const api = {
   get: <T>(path: string, signal?: AbortSignal): Promise<T> =>
     request<T>(path, signal ? { signal } : {}),
   post: <T>(path: string, body?: unknown): Promise<T> => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body: unknown): Promise<T> => request<T>(path, { method: 'PATCH', body }),
-  delete: (path: string): Promise<void> => request<void>(path, { method: 'DELETE' })
+  delete: (path: string): Promise<void> => request<void>(path, { method: 'DELETE' }),
+  getBlob: (path: string): Promise<{ blob: Blob; filename: string }> => requestBlob(path)
 };
 
 /** Builds a query string, dropping empty values so `?q=` never appears. */

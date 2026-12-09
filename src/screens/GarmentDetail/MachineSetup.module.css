@@ -1,0 +1,184 @@
+/* Mirrors ThreadRequirement.module.css: a bespoke bordered table ending in a dark total row. */
+
+.modeRow {
+  display: flex;
+  gap: var(--gap-2);
+  margin-bottom: var(--gap-4);
+}
+
+.modeButton {
+  font-size: var(--text-dense);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 7px var(--gap-4);
+  background: var(--paper);
+}
+
+.modeButton:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.modeButtonActive {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.table {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: var(--text-body);
+}
+
+.table thead th {
+  background: var(--paper-alt);
+  font-size: var(--text-meta-lg);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  text-align: left;
+  padding: var(--cell-y) var(--cell-x);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--cell-y) var(--cell-x);
+  border-bottom: 1px solid var(--line-3);
+  vertical-align: top;
+}
+
+.table thead th:first-child,
+.table td:first-child {
+  padding-left: var(--cell-x-edge);
+}
+
+.table thead th:last-child,
+.table td:last-child {
+  padding-right: var(--cell-x-edge);
+}
+
+.right {
+  text-align: right;
+}
+
+/* --- machine cell -------------------------------------------------------- */
+
+.machineCell {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  flex-wrap: wrap;
+}
+
+.rethreadTag {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+/* --- cones-to-mount chips ------------------------------------------------ */
+
+.itemChips {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.itemChip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-2);
+}
+
+.itemPosition {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  min-width: 90px;
+}
+
+.itemText {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta-lg);
+  color: var(--ink-2);
+}
+
+/* --- machines input (production line) ------------------------------------ */
+
+.machinesInput {
+  width: 56px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-input);
+  padding: 4px 6px;
+}
+
+/* --- total row ------------------------------------------------------------ */
+
+.totalRow td {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-bottom: 0;
+  padding: 9px var(--cell-x);
+  vertical-align: middle;
+}
+
+.totalRow td:first-child {
+  padding-left: var(--cell-x-edge);
+}
+
+.totalRow td:last-child {
+  padding-right: var(--cell-x-edge);
+}
+
+.totalLabel {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.lineChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
+}
+
+.lineChip {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta-lg);
+  color: var(--on-ink-soft);
+}
+
+.totalCones {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* --- note under the sample-room table ------------------------------------- */
+
+.note {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  margin-top: var(--gap-3);
+}
+
+/* --- responsive ------------------------------------------------------------ */
+
+@media (max-width: 700px) {
+  .modeRow {
+    flex-wrap: wrap;
+  }
+
+  .modeButton {
+    min-height: var(--tap-target);
+    flex: 1 1 auto;
+  }
+
+  .itemPosition {
+    min-width: 0;
+  }
+}

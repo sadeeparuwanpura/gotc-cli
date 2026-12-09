@@ -1,14 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchGarment, fetchOperations } from '../../api/endpoints';
+import { fetchCalculation, fetchGarment, fetchOperations } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
 import { Sheet, SheetDesk, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
-import { formatDateUpper, zeroPad } from '../../lib/format';
+import { formatDateUpper, formatNumber, zeroPad } from '../../lib/format';
 import type { OperationDTO } from '../../api/types';
 
 /**
- * For sewing technicians on the floor. Deliberately needs no thread data, so it is
- * available even while thread assignment is incomplete.
+ * For sewing technicians on the floor. The three-column table still needs no thread data —
+ * an unassigned position prints as "—" and an operation with no machine type contributes no
+ * cells, so an incomplete garment prints as it always did.
+ *
+ * The MACHINE SETUP block below it does read the calculation, for the sample-room cones to
+ * mount. That fetch is additional and must not block the sheet: while it is loading, or on a
+ * server too old to send `machineSetup`, the block is simply omitted.
  */
 export function OperationBreakdown(): JSX.Element {
   const { id = '' } = useParams();
@@ -22,6 +27,11 @@ export function OperationBreakdown(): JSX.Element {
   const operations = useQuery({
     queryKey: queryKeys.operations(id),
     queryFn: ({ signal }) => fetchOperations(id, signal),
+    enabled: id !== ''
+  });
+  const calculation = useQuery({
+    queryKey: queryKeys.garmentCalculation(id),
+    queryFn: ({ signal }) => fetchCalculation(id, {}, signal),
     enabled: id !== ''
   });
 
@@ -53,6 +63,9 @@ export function OperationBreakdown(): JSX.Element {
 
   const maxCells = rows.reduce((widest, operation) => Math.max(widest, cellsOf(operation).length), 0);
   const varietyColumns = Array.from({ length: maxCells }, (_, index) => index);
+
+  // Omitted while loading or on a server too old to send it — never blocks the sheet itself.
+  const sampleRoomSetup = calculation.data?.machineSetup?.sampleRoom ?? null;
 
   return (
     <SheetDesk
@@ -108,6 +121,42 @@ export function OperationBreakdown(): JSX.Element {
             ))}
           </tbody>
         </table>
+
+        {sampleRoomSetup ? (
+          <div className={sheetStyles.summaryRule}>
+            <div className={sheetStyles.summaryLabel}>MACHINE SETUP — CONES TO MOUNT</div>
+            <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
+              <thead>
+                <tr>
+                  <th>MACHINE</th>
+                  <th>OPERATIONS</th>
+                  <th style={{ width: '110px' }} className={sheetStyles.right}>
+                    CONES
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sampleRoomSetup.groups.map((group, index) => (
+                  <tr key={`${group.machineTypeId}-${group.operationSequences.join(',')}-${index}`}>
+                    <td className={sheetStyles.strong}>{group.machineTypeName.toUpperCase()}</td>
+                    <td className={sheetStyles.mono}>
+                      {group.operationSequences.map((seq) => zeroPad(seq)).join(', ')}
+                    </td>
+                    <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
+                      {formatNumber(group.cones)}
+                    </td>
+                  </tr>
+                ))}
+                <tr className={sheetStyles.totalRow}>
+                  <td colSpan={2}>CONES TO ISSUE TO THE LINE</td>
+                  <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
+                    {formatNumber(sampleRoomSetup.totalCones)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ) : null}
 
         <SheetFooter
           parts={[

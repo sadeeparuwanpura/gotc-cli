@@ -68,10 +68,10 @@ export function ThreadRequirement({
     saveGarment.mutate({ wastagePercent: value })
   );
 
-  function toggle(threadId: string): void {
+  function toggle(key: string): void {
     const next = new Set(expanded);
-    if (next.has(threadId)) next.delete(threadId);
-    else next.add(threadId);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
     setExpanded(next);
   }
 
@@ -138,24 +138,32 @@ export function ThreadRequirement({
           </tr>
         </thead>
         <tbody>
-          {calculation.threads.map((thread) => (
-            <Fragment key={thread.threadId}>
+          {calculation.threads.map((thread) => {
+            // A deployed client can be newer than the server it talks to — fall back to the
+            // thread id, which was the key before colour grouping existed.
+            const key = thread.key ?? thread.threadId;
+
+            return (
+            <Fragment key={key}>
               <tr>
                 <td>
                   <div className={styles.threadCell}>
                     <button
                       type="button"
                       className={styles.expander}
-                      aria-expanded={expanded.has(thread.threadId)}
+                      aria-expanded={expanded.has(key)}
                       aria-label={`Consumers of ${thread.ticket} ${thread.brand}`}
-                      onClick={() => toggle(thread.threadId)}
+                      onClick={() => toggle(key)}
                     >
-                      {expanded.has(thread.threadId) ? '▲' : '▼'}
+                      {expanded.has(key) ? '▲' : '▼'}
                     </button>
                     <span className={styles.brand}>{thread.brand}</span>
-                    <span className={styles.threadMeta}>
-                      {thread.composition} · {thread.colour}
-                    </span>
+                    <span className={styles.threadMeta}>{thread.composition}</span>
+                    {thread.colour ? (
+                      <span className={styles.threadMeta}>· {thread.colour}</span>
+                    ) : (
+                      <span className={styles.colourWarn}>no colour</span>
+                    )}
                   </div>
                 </td>
                 <td className={`${styles.right} mono ${styles.metresStrong}`}>
@@ -199,12 +207,13 @@ export function ThreadRequirement({
                     thread.coneYieldM,
                     thread.rawCones,
                     thread.cones,
-                    thread.threadingCones
+                    thread.threadingCones,
+                    thread.consumptionCones
                   )}
                 </td>
               </tr>
 
-              {expanded.has(thread.threadId) ? (
+              {expanded.has(key) ? (
                 <tr className={styles.consumerRow}>
                   <td colSpan={7}>
                     <div className={styles.consumers}>
@@ -228,7 +237,8 @@ export function ThreadRequirement({
                 </tr>
               ) : null}
             </Fragment>
-          ))}
+            );
+          })}
 
           <tr className={styles.totalRow}>
             <td className={styles.totalLabel}>Order total</td>

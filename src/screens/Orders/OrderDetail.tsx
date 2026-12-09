@@ -222,7 +222,7 @@ export function OrderDetail(): JSX.Element {
               </thead>
               <tbody>
                 {record.lines.map((line) => (
-                  <tr key={line.threadId}>
+                  <tr key={`${line.threadId}|${line.colour}`}>
                     <td className={sheetStyles.strong}>{line.brand.toUpperCase()}</td>
                     <td className={sheetStyles.mono}>{line.ticket}</td>
                     <td>{line.composition}</td>

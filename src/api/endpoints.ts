@@ -7,6 +7,9 @@ import type {
   GarmentDTO,
   GarmentListResponse,
   GarmentStatus,
+  ImportMode,
+  ImportReport,
+  ImportRowInput,
   MachineTypeDTO,
   MachineTypeListResponse,
   NextStyleNumberResponse,
@@ -86,7 +89,6 @@ export interface ThreadInput {
   brand: string;
   ticket: number;
   composition: string;
-  colour: string;
   coneYieldM: number;
   unitPrice?: number;
 }
@@ -242,14 +244,25 @@ export const createOperation = (
 
 export const updateOperation = (
   id: string,
-  input: { name?: string; machineTypeId?: string | null; seamLengthCm?: number; notes?: string }
+  input: {
+    name?: string;
+    machineTypeId?: string | null;
+    seamLengthCm?: number;
+    notes?: string;
+    colourCode?: string;
+    machines?: number;
+  }
 ): Promise<OperationDTO> => api.patch<OperationDTO>(`/operations/${id}`, input);
 
 export const updateOperationThread = (
   id: string,
-  positionId: string,
-  threadId: string | null
-): Promise<OperationDTO> => api.patch<OperationDTO>(`/operations/${id}/threads`, { positionId, threadId });
+  body: {
+    positionId: string;
+    threadId?: string | null;
+    threadsPerPosition?: 1 | 2;
+    colour?: string | null;
+  }
+): Promise<OperationDTO> => api.patch<OperationDTO>(`/operations/${id}/threads`, body);
 
 export const reorderOperations = (
   garmentId: string,
@@ -258,6 +271,36 @@ export const reorderOperations = (
   api.patch<OperationDTO[]>(`/garments/${garmentId}/operations/order`, { orderedIds });
 
 export const deleteOperation = (id: string): Promise<void> => api.delete(`/operations/${id}`);
+
+// --- operations import (R2) --------------------------------------------------
+
+export interface ImportOperationsInput {
+  mode: ImportMode;
+  dryRun: boolean;
+  rows: ImportRowInput[];
+}
+
+export const importOperations = (
+  garmentId: string,
+  body: ImportOperationsInput
+): Promise<ImportReport> => api.post<ImportReport>(`/garments/${garmentId}/operations/import`, body);
+
+/**
+ * Downloads the `.xlsx` template and saves it through a temporary `<a download>` — the
+ * server's `Content-Disposition` filename travels with the blob, so the client does not
+ * have to reconstruct `<STYLE>-operations.xlsx` itself.
+ */
+export async function downloadOperationsTemplate(garmentId: string): Promise<void> {
+  const { blob, filename } = await api.getBlob(`/garments/${garmentId}/operations/template`);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 // --- cone orders ------------------------------------------------------------
 

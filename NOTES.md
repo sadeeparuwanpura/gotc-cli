@@ -195,6 +195,60 @@ invent additional colours, so it is a swatch row, not a free hex input.
 single job and gives the matrix room to become a readable stack on a phone. The sidebar lists
 both under ADMINISTRATION. `PERMISSION_LABELS` moved to `Roles.tsx` and is exported from there.
 
+## CR-GOTC-01 — colour in the style, two threads, machine setup
+
+- **Thread library lost its Colour field.** A thread's identity is now brand + ticket +
+  composition + cone yield; colour moved to the operation (`colourCode`, trimmed + UPPERCASE,
+  `''` = not entered yet) with an optional per-position override. The operations table's
+  Colour code column is now a `CommitTextInput`, not a read-only chip list, and the thread
+  panel gained a Colour column of its own for the override (blank = "use the operation's
+  colour code").
+- **Two threads per position.** NEEDLE, UPPER_LOOPER, LOWER_LOOPER and SPREADER can each carry
+  1 (default) or 2 threads through a two-button control in the thread panel; BOBBIN is fixed
+  at 1 and not editable, per the server's rule ("a bobbin always carries one thread").
+- **The single "incomplete" chip is now up to three chips** — `no machine`, `incomplete` and
+  either `no colour code` or `{n} position(s) have no colour` — read from the operation's new
+  `completeness` object rather than the one boolean.
+- **A new Machine setup section** sits between Operations and Thread requirement on the
+  garment screen (`MachineSetup.tsx`), with a Sample room / Production line toggle. It reads
+  `calculation.machineSetup` only — nothing here is computed in the browser — and the
+  production-line table's Machines field is the one new editable control, PATCHing
+  `operations/:id` and invalidating the operations and calculation queries like every other
+  operation edit. The breakdown sheet (`/garments/:id/breakdown`) gained a matching
+  "MACHINE SETUP — CONES TO MOUNT" block using the sample-room figures; that sheet now also
+  fetches the calculation, additively — the three-column table still does not depend on it.
+- **`coneWorking` no longer calls `Math.ceil`.** The consumption floor it compares against
+  (`consumptionCones`) now comes from the server; when an older server does not send it yet,
+  the working treats the threading floor as not winning rather than recomputing the figure
+  client-side. This was the one `Math.ceil` on a cone count the client had, per `CLAUDE.md`'s
+  rule against doing that arithmetic here.
+- **Thread requirement rows are now keyed by `(threadId, colour)`** (`thread.key`, falling
+  back to `thread.threadId` for an older server), and a row with no colour yet shows a
+  `no colour` warning chip beside the composition instead of an empty string. Cone order
+  purchase lines are keyed the same way.
+
+### R2/R3 — Excel import and two ways to create
+
+- **Parsing happens in the browser, not on the server.** `ImportOperations.tsx` reads the
+  uploaded `.xlsx` with `read-excel-file` and turns it into the plain-string rows the import
+  contract defines; it does not validate a single cell itself. Every rule — unknown machine
+  type, bad colour, a value in a position the machine does not have — is checked by
+  `POST /garments/:id/operations/import`, first with `dryRun: true` and then, once the sheet
+  passes, with `dryRun: false`. The client could not validate this even if it wanted to: the
+  machine-type and thread libraries it would need to check against live on the server.
+- **`read-excel-file` is loaded with a dynamic `import()` inside the file-choose handler**,
+  never at the top of the module, so it lands in its own chunk (≈68 kB, ≈20 kB gzipped) that
+  nobody downloads unless they open the import panel. The main bundle gained the panel's own
+  code (~11 kB) but not the parser.
+- **`SheetNotFoundError` is matched on `.name`, not `instanceof`.** `read-excel-file` reads in
+  a Web Worker by default, and an error thrown there crosses a `postMessage` boundary that
+  drops its prototype chain; `.name === 'SheetNotFoundError'` survives that, `instanceof`
+  silently does not — the package's own README flags this.
+- **The template download has no dedicated UI state of its own.** `downloadOperationsTemplate`
+  triggers a save through a temporary `<a download>` and reports a failure through whichever
+  notice is nearest — the section's `onError` from the empty state, the panel's own notice
+  once it is open.
+
 ## Known gaps
 
 - **A failed read leaves the previous rows on screen.** `ErrorNotice` now says so above the

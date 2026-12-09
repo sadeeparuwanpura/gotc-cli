@@ -97,7 +97,6 @@ export interface ThreadDTO {
   /** Inverse weight — a higher ticket is a finer thread. */
   ticket: number;
   composition: string;
-  colour: string;
   coneYieldM: number;
   unitPrice: number;
   active: boolean;
@@ -234,16 +233,21 @@ export interface ThreadConsumer {
 }
 
 export interface CalculationThread {
+  /** `${threadId}|${colour}` — use as the React key; every thread/colour group is distinct. */
+  key: string;
   threadId: string;
   brand: string;
   ticket: number;
   composition: string;
+  /** From the operations — `''` groups the positions that have no colour yet. */
   colour: string;
   coneYieldM: number;
   metresPerGarment: number;
   metresOrder: number;
   metresWithWastage: number;
   rawCones: number;
+  /** ceil(rawCones) with the 1e-9 guard — consumption alone. The client must not compute this. */
+  consumptionCones: number;
   /**
    * Cones that must stand on the line at once — one per position slot, summed across every
    * operation. A cone feeds one position, so a double-needle machine running the same thread
@@ -253,6 +257,51 @@ export interface CalculationThread {
   /** What to buy: the greater of consumption and the threading requirement. */
   cones: number;
   consumers: ThreadConsumer[];
+}
+
+export type MachineSetupMode = 'SAMPLE_ROOM' | 'PRODUCTION_LINE';
+
+export interface MachineSetupItem {
+  position: PositionName;
+  threadId: string;
+  brand: string;
+  ticket: number;
+  colour: string;
+  /** Per machine: count × threadsPerPosition (sample room: only the cones this group ADDS). */
+  cones: number;
+}
+
+export interface MachineSetupGroup {
+  machineTypeId: string;
+  machineTypeName: string;
+  machineTypeCode: string;
+  machineTypeColour: string;
+  /** PRODUCTION_LINE: the single operation this row is; SAMPLE_ROOM: null. */
+  operationId: string | null;
+  operationSequences: number[];
+  /** SAMPLE_ROOM: 1; PRODUCTION_LINE: the operation's machines. */
+  machines: number;
+  /** SAMPLE_ROOM only — a layout change from the previous setup on the same machine type. */
+  rethread: boolean;
+  items: MachineSetupItem[];
+  /** Σ items.cones × machines. */
+  cones: number;
+}
+
+export interface MachineSetupLine {
+  key: string;
+  threadId: string;
+  brand: string;
+  ticket: number;
+  colour: string;
+  cones: number;
+}
+
+export interface MachineSetup {
+  mode: MachineSetupMode;
+  groups: MachineSetupGroup[];
+  lines: MachineSetupLine[];
+  totalCones: number;
 }
 
 export interface CalculationOperation {
@@ -284,13 +333,30 @@ export interface CalculationDTO {
   incompleteOperations: IncompleteOperationRef[];
   threads: CalculationThread[];
   operations: CalculationOperation[];
+  /** R5 — pure cone-mounting figures, no metres. Absent on an older server. */
+  machineSetup: { sampleRoom: MachineSetup; productionLine: MachineSetup };
 }
 
 // --- operations -------------------------------------------------------------
 
 export interface OperationPositionDTO extends MachinePositionDTO {
   threadId: string | null;
+  /** 1 (default) or 2 — allowed on every position except BOBBIN, which is always 1. */
+  threadsPerPosition: 1 | 2;
+  /** Effective colour: the override, else the operation's colour code. '' when neither is set. */
+  colour: string;
+  /** The position's own colour, or null when it uses the operation's colour code. */
+  colourOverride: string | null;
+  /** Now × threadsPerPosition. */
   metresPerGarment: number;
+  /** count × threadsPerPosition — the cones this position needs mounted. */
+  mountedCones: number;
+}
+
+export interface OperationCompleteness {
+  noMachineType: boolean;
+  positionsWithoutThread: number;
+  positionsWithoutColour: number;
 }
 
 export interface OperationDTO {
@@ -304,20 +370,61 @@ export interface OperationDTO {
   machineTypeColour: string | null;
   seamLengthCm: number;
   notes: string;
+  /** Trimmed + UPPERCASE; '' means not entered. One per operation, overridable per position. */
+  colourCode: string;
+  /** Integer 1–50, default 1 — PRODUCTION_LINE machine setup only. */
+  machines: number;
   isComplete: boolean;
+  completeness: OperationCompleteness;
   operationMetres: number;
   threadSummary: string;
   /**
-   * The printed THREAD VARIETY cells — `LOOPER - 2 - 120 SURFILOR` — one per position slot,
-   * from the same formatter the cone order uses. An unassigned position reads "—".
+   * The printed THREAD VARIETY cells — `LOOPER - 2 - 120 SURFILOR - WHITE` — one per position
+   * slot, from the same formatter the cone order uses. An unassigned position reads "—".
    */
   threadCells: string[];
   /**
-   * The distinct shade codes this operation pulls — `["C9573", "White"]` — in position order,
-   * for the operations table's Colour code column. Empty until a thread is assigned.
+   * The distinct EFFECTIVE colours this operation pulls (uppercase), in position order,
+   * assigned positions only. Empty until a thread is assigned.
    */
   threadCodes: string[];
   positions: OperationPositionDTO[];
+}
+
+// --- operations import (R2) --------------------------------------------------
+
+/** Same five positions as `PositionName` — aliased for the import contract's own vocabulary. */
+export type ImportPositionName = PositionName;
+
+export type ImportMode = 'append' | 'replace';
+
+/** One `Operations` sheet row, mapped from cell text. Every value is a string — the server decides everything. */
+export interface ImportRowInput {
+  /** Excel row number; the header is row 1, so the first data row is 2. */
+  row: number;
+  sequence: string;
+  name: string;
+  machineType: string;
+  seamLengthCm: string;
+  colourCode: string;
+  notes: string;
+  positions: Partial<
+    Record<ImportPositionName, { thread?: string; threads?: string; colour?: string }>
+  >;
+}
+
+export interface ImportProblem {
+  row: number;
+  column: string;
+  message: string;
+}
+
+export interface ImportReport {
+  ok: boolean;
+  problems: ImportProblem[];
+  summary: { rows: number; complete: number; incomplete: number };
+  /** 0 on a dry run or a failed import. */
+  imported: number;
 }
 
 // --- cone orders ------------------------------------------------------------

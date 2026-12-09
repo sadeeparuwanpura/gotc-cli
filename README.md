@@ -116,4 +116,15 @@ the sheet.
 Three documents print: the operation breakdown (`/garments/:id/breakdown`), the cone order
 (`/orders/:id`) and the register (`/orders/print`, which prints the register's current filter).
 
+---
+
+## CR-GOTC-01
+
+Colour moved from the thread library to the operation (`colourCode`, overridable per
+position), operations can run two threads at a NEEDLE/UPPER_LOOPER/LOWER_LOOPER/SPREADER
+position, and a new Machine setup section on the garment screen (Sample room / Production
+line) shows the cones to mount before sewing — a pure function of the calculation, no metres.
+See `NOTES.md`'s "CR-GOTC-01" section for the detail, including the one `Math.ceil` the client
+used to do on a cone count and no longer does.
+
 See `NOTES.md` for decisions taken and anything deliberately left out of phase 1.

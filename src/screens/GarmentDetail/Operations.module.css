@@ -198,6 +198,13 @@
 
 /* --- thread cell ------------------------------------------------------- */
 
+.threadCell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
 .threadSummary {
   font-family: var(--font-mono);
   font-size: var(--text-meta-lg);
@@ -208,9 +215,20 @@
   white-space: nowrap;
 }
 
+/* The literal "(2 threads)" marker the server writes into the summary string. */
+.threadsMarker {
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.completenessChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
 .incomplete {
   display: inline-block;
-  margin-left: var(--gap-2);
   font-family: var(--font-ui);
   font-size: 10px;
   color: var(--warn);
@@ -223,34 +241,29 @@
 /* --- colour code cell --------------------------------------------------- */
 
 /*
- * The shade codes this operation pulls, one chip each. The floor fetches a cone off the rack
- * by its code, so it gets a column of its own instead of being read out of the thread string.
+ * One colour code per operation, overridable per position in the thread panel below.
+ * Mirrors `.seamInput` — borderless until hover/focus — but mono like a code rather than a
+ * right-aligned number, and uppercased on commit.
  */
-.codeCell {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.codeTag {
+.colourInput {
+  width: 100%;
+  text-align: left;
+  text-transform: uppercase;
   font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  line-height: 1.6;
-  color: var(--ink-2);
-  /* Border-only, like the machine-type code chip — a fill would blend into the row on hover. */
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: var(--text-body);
+  padding: 4px 6px;
   border-radius: var(--radius-small);
-  padding: 0 5px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.codeNone {
-  font-family: var(--font-mono);
-  font-size: var(--text-meta-lg);
+.colourInput:hover:not(:disabled),
+.colourInput:focus {
+  border-color: var(--line);
+  background: var(--paper);
+}
+
+.colourInput::placeholder {
   color: var(--ink-faint);
 }
 
@@ -345,10 +358,97 @@
   border: 1px solid var(--line);
 }
 
+/* --- two ways to create an empty garment's operations -------------------- */
+
+.emptyChoices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gap-5);
+  text-align: left;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.emptyChoice {
+  border: 1px solid var(--line);
+  background: var(--paper-alt);
+  padding: var(--card-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.emptyChoiceTitle {
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+}
+
+.emptyChoiceBody {
+  font-size: var(--text-dense);
+  color: var(--ink-soft);
+  line-height: 1.6;
+  flex: 1;
+}
+
+.emptyChoiceActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
+}
+
 .threadSelect {
   width: 100%;
   font-size: var(--text-dense);
   padding: 4px var(--gap-2);
+}
+
+/* --- threads-per-position control --------------------------------------- */
+
+.threadsToggle {
+  display: flex;
+  gap: 3px;
+}
+
+.threadsButton {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 2px 7px;
+  background: var(--paper);
+  color: var(--ink-soft);
+}
+
+.threadsButton:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.threadsButtonActive {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.bobbinFixed {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-faint);
+}
+
+/* --- position colour override ------------------------------------------- */
+
+.colourOverrideInput {
+  width: 100%;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-size: var(--text-dense);
+  padding: 4px var(--gap-2);
+}
+
+.colourOverrideInput::placeholder {
+  text-transform: none;
+  color: var(--ink-faint);
 }
 
 .notesLabel {
@@ -395,7 +495,7 @@
 
 .newThreadGrid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--gap-3);
 }
 
@@ -419,6 +519,14 @@
   justify-content: space-between;
   gap: var(--gap-5);
   margin-top: var(--gap-5);
+}
+
+/* Keeps "Import from Excel" next to "+ Add operation" rather than space-between pulling
+   them apart now that the footer holds three things instead of two. */
+.tableFooterButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
 }
 
 .changeovers {
@@ -466,6 +574,11 @@
 
   .newThreadGrid {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* The two empty-state choices stack rather than fighting for half a laptop width each. */
+  .emptyChoices {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -102,6 +102,17 @@
   font-size: var(--text-dense);
 }
 
+/* A position carried thread but no colour yet — still contributes metres. */
+.colourWarn {
+  display: inline-block;
+  font-size: var(--text-meta);
+  color: var(--warn);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+}
+
 .cones {
   font-family: var(--font-mono);
   font-size: 16px;
