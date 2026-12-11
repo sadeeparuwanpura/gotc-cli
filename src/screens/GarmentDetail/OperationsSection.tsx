@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type DragEvent } from 'react';
+import { Fragment, useState, type DragEvent } from 'react';
 import { ApiError } from '../../api/client';
 import {
   createOperation,
   deleteOperation,
   downloadOperationsTemplate,
+  downloadPlmExport,
   reorderOperations,
   updateOperation,
   updateOperationThread
@@ -58,6 +59,13 @@ export function OperationsSection({
   function downloadTemplate(): void {
     downloadOperationsTemplate(garmentId).catch((caught: unknown) => {
       onError(caught instanceof ApiError ? caught.message : 'The template could not be downloaded.');
+    });
+  }
+
+  /** CR-GOTC-02 R3 — the breakdown in the PLM's own layout. A read, so no permission. */
+  function exportPlm(): void {
+    downloadPlmExport(garmentId).catch((caught: unknown) => {
+      onError(caught instanceof ApiError ? caught.message : 'The PLM sheet could not be exported.');
     });
   }
 
@@ -198,8 +206,8 @@ export function OperationsSection({
                 <div className={styles.emptyChoice}>
                   <div className={styles.emptyChoiceTitle}>Auto fill from Excel</div>
                   <p className={styles.emptyChoiceBody}>
-                    Fill the GOTC template in Excel and upload it. Every row is checked before
-                    anything is saved.
+                    Fill the GOTC template in Excel and upload it — or upload the PLM operation
+                    breakdown export as it is. Every row is checked before anything is saved.
                   </p>
                   <div className={styles.emptyChoiceActions}>
                     <Button
@@ -248,46 +256,58 @@ export function OperationsSection({
             </tr>
           </thead>
           <tbody>
-            {operations.map((operation) => (
-              <OperationRow
-                key={operation.id}
-                operation={operation}
-                machineTypes={machineTypes}
-                threads={threads}
-                gate={gate}
-                expanded={expandedIds.has(operation.id)}
-                flashing={flashId === operation.id}
-                dragging={dragId === operation.id}
-                onToggle={() => onToggleExpanded(operation.id)}
-                onPatch={(body) => patch.mutate({ id: operation.id, patch: body })}
-                onPositionPatch={(positionId, patchBody) =>
-                  assign.mutate({ id: operation.id, body: { positionId, ...patchBody } })
-                }
-                onThreadCreated={(positionId, thread) => {
-                  void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
-                  assign.mutate({ id: operation.id, body: { positionId, threadId: thread.id } });
-                  onNotice(
-                    `${thread.ticket} ${thread.brand} added to the thread library and assigned.`
-                  );
-                }}
-                onDelete={() => remove.mutate(operation.id)}
-                onDragStart={(event: DragEvent<HTMLTableRowElement>) => {
-                  setDragId(operation.id);
-                  event.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(event: DragEvent<HTMLTableRowElement>) => {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = 'move';
-                }}
-                onDrop={(event: DragEvent<HTMLTableRowElement>) => {
-                  event.preventDefault();
-                  if (dragId) moveTo(dragId, operation.id);
-                  setDragId(null);
-                }}
-                onDragEnd={() => setDragId(null)}
-                onMove={(direction) => moveBy(operation.id, direction)}
-              />
-            ))}
+            {operations.map((operation, index) => {
+              // CR-GOTC-02 R3 — a PLM section heading above the first operation of each section.
+              const section = operation.section ?? '';
+              const previous = index > 0 ? (operations[index - 1]?.section ?? '') : null;
+              const heading = section !== '' && section !== previous;
+              return (
+                <Fragment key={operation.id}>
+                  {heading ? (
+                    <tr className={styles.sectionRow}>
+                      <td colSpan={7}>{section}</td>
+                    </tr>
+                  ) : null}
+                  <OperationRow
+                    operation={operation}
+                    machineTypes={machineTypes}
+                    threads={threads}
+                    gate={gate}
+                    expanded={expandedIds.has(operation.id)}
+                    flashing={flashId === operation.id}
+                    dragging={dragId === operation.id}
+                    onToggle={() => onToggleExpanded(operation.id)}
+                    onPatch={(body) => patch.mutate({ id: operation.id, patch: body })}
+                    onPositionPatch={(positionId, patchBody) =>
+                      assign.mutate({ id: operation.id, body: { positionId, ...patchBody } })
+                    }
+                    onThreadCreated={(positionId, thread) => {
+                      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
+                      assign.mutate({ id: operation.id, body: { positionId, threadId: thread.id } });
+                      onNotice(
+                        `${thread.ticket} ${thread.brand} added to the thread library and assigned.`
+                      );
+                    }}
+                    onDelete={() => remove.mutate(operation.id)}
+                    onDragStart={(event: DragEvent<HTMLTableRowElement>) => {
+                      setDragId(operation.id);
+                      event.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(event: DragEvent<HTMLTableRowElement>) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                    }}
+                    onDrop={(event: DragEvent<HTMLTableRowElement>) => {
+                      event.preventDefault();
+                      if (dragId) moveTo(dragId, operation.id);
+                      setDragId(null);
+                    }}
+                    onDragEnd={() => setDragId(null)}
+                    onMove={(direction) => moveBy(operation.id, direction)}
+                  />
+                </Fragment>
+              );
+            })}
           </tbody>
           </table>
         </div>
@@ -310,7 +330,10 @@ export function OperationsSection({
               disabled={!gate.can}
               {...(gate.can ? {} : { title: gate.hint })}
             >
-              Import from Excel
+              Import from Excel or PLM
+            </Button>
+            <Button variant="outline" onClick={exportPlm}>
+              Export PLM sheet
             </Button>
           </div>
           <span className={styles.changeovers}>

@@ -2,11 +2,26 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
-import { approveOrder, fetchOrder, placeOrder, rejectOrder } from '../../api/endpoints';
+import {
+  approveOrder,
+  completeOrder,
+  deleteOrder,
+  fetchOrder,
+  placeOrder,
+  rejectOrder,
+  updateRemaining,
+  type RemainingInput
+} from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { usePermission } from '../../auth/usePermission';
+import type { OrderDTO, OrderLineDTO } from '../../api/types';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
+import { DataTable, tableStyles } from '../../components/DataTable';
+import { FormPanel, fieldStyles } from '../../components/Field';
 import { Notice } from '../../components/Notice';
+import { noticeState } from '../../lib/notice';
+import { orderDeleteWarning } from './orderCopy';
 import { Sheet, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
 import { OrderStatusPill } from '../../components/StatusPill';
 import { formatDate, formatDateUpper, formatNumber, zeroPad } from '../../lib/format';
@@ -14,13 +29,35 @@ import { useRouteNotice } from '../../lib/notice';
 import sheetDesk from '../../components/Sheet/Sheet.module.css';
 import styles from './OrderDetail.module.css';
 
+/** CR-GOTC-02 R2 — a count is entered per order line, keyed like the purchase summary. */
+function lineKey(line: OrderLineDTO): string {
+  return `${line.threadId}|${line.colour}`;
+}
+
+/** Opens the count with what was recorded before, or blank for a first count. */
+function countDrafts(order: OrderDTO): Record<string, string> {
+  return Object.fromEntries(
+    order.lines.map((line) => [
+      lineKey(line),
+      line.remainingCones === null || line.remainingCones === undefined ? '' : String(line.remainingCones)
+    ])
+  );
+}
+
 export function OrderDetail(): JSX.Element {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const routeNotice = useRouteNotice();
   const approveGate = usePermission('approve');
+  const ordersGate = usePermission('orders');
+  const deleteGate = useDeleteGate();
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  /** CR-GOTC-02 R2 — the cones-left count, open while it is being entered. */
+  const [counts, setCounts] = useState<Record<string, string> | null>(null);
+  const [countError, setCountError] = useState('');
 
   const order = useQuery({
     queryKey: queryKeys.order(id),
@@ -31,6 +68,8 @@ export function OrderDetail(): JSX.Element {
   function afterTransition(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.order(id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+    // Placing, completing or recounting an order moves the thread stock register.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
   }
 
   function reportFailure(caught: unknown, fallback: string): void {
@@ -53,15 +92,69 @@ export function OrderDetail(): JSX.Element {
     onError: (caught) => reportFailure(caught, 'The order could not be marked as ordered.')
   });
 
+  /** CR-GOTC-02 R2 — the first count completes the order; a later one corrects it. */
+  const count = useMutation({
+    mutationFn: (input: { completed: boolean; body: RemainingInput }) =>
+      input.completed ? updateRemaining(id, input.body) : completeOrder(id, input.body),
+    onSuccess: (updated, input) => {
+      setCounts(null);
+      setCountError('');
+      setNotice(
+        input.completed
+          ? `Cones left on ${updated.code} updated.`
+          : `${updated.code} completed. Its left-over cones are now in the thread stock register.`
+      );
+      afterTransition();
+    },
+    onError: (caught: unknown) => {
+      setCountError(caught instanceof ApiError ? caught.message : 'The count could not be saved.');
+    }
+  });
+
+  /** CR-GOTC-02 R1 — Admin only, at any status. */
+  const remove = useMutation({
+    mutationFn: () => deleteOrder(id),
+    onSuccess: () => {
+      const code = order.data?.code ?? 'The order';
+      queryClient.removeQueries({ queryKey: queryKeys.order(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
+      navigate('/orders', { state: noticeState({ variant: 'success', message: `${code} deleted.` }) });
+    },
+    onError: (caught) => {
+      setConfirmingDelete(false);
+      reportFailure(caught, 'The order could not be deleted.');
+    }
+  });
+
   if (!order.data) {
     return <div />;
   }
 
   const record = order.data;
   const decidable = record.status === 'Draft' || record.status === 'Pending approval';
+  const completed = record.status === 'Completed';
+  const bought = record.status === 'Ordered' || completed;
+
+  function submitCount(): void {
+    if (!counts) return;
+    setCountError('');
+    const lines: RemainingInput['lines'] = [];
+    for (const line of record.lines) {
+      const text = (counts[lineKey(line)] ?? '').trim();
+      const cones = Number(text);
+      if (text === '' || !Number.isFinite(cones) || cones < 0) {
+        setCountError(`Enter the cones left for ${line.ticket} ${line.brand} ${line.colour} — 0 if none.`);
+        return;
+      }
+      lines.push({ threadId: line.threadId, colour: line.colour, cones });
+    }
+    count.mutate({ completed, body: { lines } });
+  }
 
   const approvalLine =
-    record.status === 'Approved' || record.status === 'Ordered'
+    record.status === 'Approved' || bought
       ? `Approved by ${record.approvedByName ?? '—'} · ${formatDate(record.approvedAt)}`
       : record.status === 'Rejected'
         ? `Rejected by ${record.approvedByName ?? '—'} · ${formatDate(record.approvedAt)}`
@@ -70,12 +163,17 @@ export function OrderDetail(): JSX.Element {
           : 'Not submitted';
 
   const stamp =
-    record.status === 'Approved' || record.status === 'Ordered'
+    record.status === 'Approved' || bought
       ? `APPROVED BY ${(record.approvedByName ?? '').toUpperCase()} ${formatDateUpper(record.approvedAt)}`
       : 'UNAPPROVED';
 
   // One THREAD VARIETY column per position slot, widest row wins.
   const varietyColumns = Array.from({ length: record.maxCells }, (_, index) => index);
+
+  /** CR-GOTC-02 R2 — the sheet grows a LEFT AT END column once production has been counted. */
+  const counted = record.lines.some(
+    (line) => line.remainingCones !== null && line.remainingCones !== undefined
+  );
 
   return (
     <>
@@ -100,6 +198,11 @@ export function OrderDetail(): JSX.Element {
                 Created by {record.createdByName} · {formatDate(record.createdAt)}
               </span>
               <span className={styles.metaItem}>{approvalLine}</span>
+              {completed ? (
+                <span className={styles.metaItem}>
+                  Completed by {record.completedByName ?? '—'} · {formatDate(record.completedAt)}
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -139,8 +242,30 @@ export function OrderDetail(): JSX.Element {
               </Button>
             ) : null}
 
+            {bought ? (
+              <Button
+                variant={completed ? 'outline' : 'ink'}
+                onClick={() => {
+                  setCountError('');
+                  setCounts(countDrafts(record));
+                }}
+                disabled={!ordersGate.can || counts !== null}
+                {...(ordersGate.can ? {} : { title: ordersGate.hint })}
+              >
+                {completed ? 'Edit cones left' : 'Production complete'}
+              </Button>
+            ) : null}
+
             <Button variant="outline" onClick={() => window.print()}>
               Print
+            </Button>
+            <Button
+              variant="quiet"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={!deleteGate.can || remove.isPending}
+              {...(deleteGate.can ? {} : { title: deleteGate.hint })}
+            >
+              Delete
             </Button>
           </div>
         </div>
@@ -150,7 +275,95 @@ export function OrderDetail(): JSX.Element {
 
       <div className={sheetDesk.desk}>
         {routeNotice ? <Notice variant={routeNotice.variant}>{routeNotice.message}</Notice> : null}
+        {notice ? <Notice variant="success">{notice}</Notice> : null}
         {error ? <Notice variant="warning">{error}</Notice> : null}
+
+        {confirmingDelete ? (
+          <div data-print="hide">
+            <ConfirmDelete
+              title={`Delete ${record.code} — ${record.styleNumber}, ${record.status.toLowerCase()}?`}
+              confirmLabel="Delete order"
+              pending={remove.isPending}
+              onConfirm={() => remove.mutate()}
+              onCancel={() => setConfirmingDelete(false)}
+            >
+              {orderDeleteWarning(record.status)}
+            </ConfirmDelete>
+          </div>
+        ) : null}
+
+        {counts ? (
+          <div data-print="hide" className={styles.countPanel}>
+            <FormPanel
+              title={
+                completed
+                  ? `Cones left at the end of production — ${record.code}`
+                  : `Production complete — count the cones left on ${record.code}`
+              }
+              error={countError}
+              actions={
+                <>
+                  <Button variant="ink" onClick={submitCount} disabled={count.isPending}>
+                    {completed ? 'Save count' : 'Complete order'}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setCounts(null);
+                      setCountError('');
+                    }}
+                    disabled={count.isPending}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              }
+            >
+              <span className={fieldStyles.hint}>
+                Count every cone of each thread left over from this run, with a part-used cone as a
+                fraction (2.5). What is left joins the thread stock register for future orders.
+              </span>
+              <DataTable>
+                <thead>
+                  <tr>
+                    <th>Thread</th>
+                    <th>Colour</th>
+                    <th className={tableStyles.right}>Ordered</th>
+                    <th className={tableStyles.right}>Cones left</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {record.lines.map((line) => {
+                    const key = lineKey(line);
+                    return (
+                      <tr key={key}>
+                        <td className={tableStyles.strong}>
+                          {line.ticket} {line.brand}{' '}
+                          <span className={tableStyles.soft}>· {line.composition}</span>
+                        </td>
+                        <td className={tableStyles.mono}>{line.colour || '—'}</td>
+                        <td className={`${tableStyles.right} ${tableStyles.mono}`}>
+                          {formatNumber(line.cones)}
+                        </td>
+                        <td className={tableStyles.right}>
+                          <input
+                            className={`${fieldStyles.input} ${styles.countInput}`}
+                            inputMode="decimal"
+                            aria-label={`Cones left of ${line.ticket} ${line.brand} ${line.colour}`}
+                            value={counts[key] ?? ''}
+                            onChange={(event) => setCounts({ ...counts, [key]: event.target.value })}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') submitCount();
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </DataTable>
+            </FormPanel>
+          </div>
+        ) : null}
 
         <Sheet>
           <div className={sheetStyles.head}>
@@ -218,6 +431,11 @@ export function OrderDetail(): JSX.Element {
                   <th style={{ width: '90px' }} className={sheetStyles.right}>
                     CONES
                   </th>
+                  {counted ? (
+                    <th style={{ width: '110px' }} className={sheetStyles.right}>
+                      LEFT AT END
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -233,6 +451,13 @@ export function OrderDetail(): JSX.Element {
                     <td className={`${sheetStyles.right} ${sheetStyles.mono} ${sheetStyles.strong}`}>
                       {formatNumber(line.cones)}
                     </td>
+                    {counted ? (
+                      <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
+                        {line.remainingCones === null || line.remainingCones === undefined
+                          ? '—'
+                          : formatNumber(line.remainingCones, Number.isInteger(line.remainingCones) ? 0 : 2)}
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
                 <tr className={sheetStyles.totalRow}>
@@ -243,6 +468,7 @@ export function OrderDetail(): JSX.Element {
                   <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
                     {formatNumber(record.totalCones)}
                   </td>
+                  {counted ? <td /> : null}
                 </tr>
               </tbody>
             </table>

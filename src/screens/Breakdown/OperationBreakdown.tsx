@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Fragment } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { fetchCalculation, fetchGarment, fetchOperations } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
@@ -105,20 +106,32 @@ export function OperationBreakdown(): JSX.Element {
             </tr>
           </thead>
           <tbody>
-            {rows.map((operation) => (
-              <tr key={operation.id}>
-                <td className={`${sheetStyles.mono} ${sheetStyles.strong}`}>
-                  {zeroPad(operation.sequence)}
-                </td>
-                <td>{operation.name}</td>
-                <td>{operation.machineTypeName ?? '—'}</td>
-                {varietyColumns.map((index) => (
-                  <td key={index} className={sheetStyles.mono}>
-                    {cellsOf(operation)[index] ?? ''}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {rows.map((operation, rowIndex) => {
+              // CR-GOTC-02 R3 — the PLM's section headings, above the first operation of each.
+              const section = operation.section ?? '';
+              const previous = rowIndex > 0 ? (rows[rowIndex - 1]?.section ?? '') : null;
+              return (
+                <Fragment key={operation.id}>
+                  {section !== '' && section !== previous ? (
+                    <tr className={sheetStyles.sectionRow}>
+                      <td colSpan={3 + varietyColumns.length}>{section.toUpperCase()}</td>
+                    </tr>
+                  ) : null}
+                  <tr>
+                    <td className={`${sheetStyles.mono} ${sheetStyles.strong}`}>
+                      {zeroPad(operation.sequence)}
+                    </td>
+                    <td>{operation.name}</td>
+                    <td>{operation.machineTypeName ?? '—'}</td>
+                    {varietyColumns.map((index) => (
+                      <td key={index} className={sheetStyles.mono}>
+                        {cellsOf(operation)[index] ?? ''}
+                      </td>
+                    ))}
+                  </tr>
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
 

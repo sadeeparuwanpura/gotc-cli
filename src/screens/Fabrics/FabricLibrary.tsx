@@ -9,8 +9,9 @@ import {
   type FabricInput
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { usePermission } from '../../auth/usePermission';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, EmptyRow, SkeletonRows, tableStyles } from '../../components/DataTable';
 import { Field, FormPanel, fieldStyles } from '../../components/Field';
 import { ErrorNotice, Notice } from '../../components/Notice';
@@ -50,7 +51,10 @@ function toDraft(fabric: FabricDTO): Draft {
 export function FabricLibrary(): JSX.Element {
   const queryClient = useQueryClient();
   const gate = usePermission('fabrics');
+  const deleteGate = useDeleteGate();
 
+  /** CR-GOTC-02 R1 — the fabric waiting on the delete confirmation. */
+  const [confirming, setConfirming] = useState<FabricDTO | null>(null);
   const [editing, setEditing] = useState<FabricDTO | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -96,11 +100,13 @@ export function FabricLibrary(): JSX.Element {
   const remove = useMutation({
     mutationFn: (fabric: FabricDTO) => deleteFabric(fabric.id),
     onSuccess: (_result, fabric) => {
+      setConfirming(null);
       setNotice(`${fabric.name} removed from the library.`);
       refresh();
     },
     onError: (caught: unknown) => {
       // "…is used on STY-4471, STY-4488. Remove it from those garments first."
+      setConfirming(null);
       setNotice(caught instanceof ApiError ? caught.message : 'The fabric could not be removed.');
     }
   });
@@ -213,6 +219,18 @@ export function FabricLibrary(): JSX.Element {
         </FormPanel>
       ) : null}
 
+      {confirming ? (
+        <ConfirmDelete
+          title={`Delete ${confirming.name} from the fabric library?`}
+          confirmLabel="Delete fabric"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirming)}
+          onCancel={() => setConfirming(null)}
+        >
+          This cannot be undone.
+        </ConfirmDelete>
+      ) : null}
+
       <ErrorNotice error={fabrics.error} />
 
       <div className={listStyles.filterBar}>
@@ -251,11 +269,11 @@ export function FabricLibrary(): JSX.Element {
 
           {rows.map((fabric) => {
             const inUse = fabric.usedOn.length > 0;
-            const deleteHint = inUse
-              ? `In use on ${fabric.usedOn.length} style(s)`
-              : gate.can
-                ? undefined
-                : gate.hint;
+            const deleteHint = !deleteGate.can
+              ? deleteGate.hint
+              : inUse
+                ? `In use on ${fabric.usedOn.length} style(s)`
+                : undefined;
 
             return (
               <tr key={fabric.id}>
@@ -287,11 +305,11 @@ export function FabricLibrary(): JSX.Element {
                     </button>
                     <button
                       type="button"
-                      className={`${styles.action} ${inUse || !gate.can ? styles.actionLocked : ''}`}
-                      disabled={!gate.can || inUse}
-                      aria-disabled={!gate.can || inUse || undefined}
+                      className={`${styles.action} ${inUse || !deleteGate.can ? styles.actionLocked : ''}`}
+                      disabled={!deleteGate.can || inUse}
+                      aria-disabled={!deleteGate.can || inUse || undefined}
                       {...(deleteHint ? { title: deleteHint } : {})}
-                      onClick={() => remove.mutate(fabric)}
+                      onClick={() => setConfirming(fabric)}
                     >
                       Delete
                     </button>
@@ -317,7 +335,7 @@ export function FabricLibrary(): JSX.Element {
       />
 
       <FootNote>
-        A fabric cannot be deleted while it is assigned to a garment.
+        Only an admin can delete a fabric, and not while it is assigned to a garment.
       </FootNote>
     </Screen>
   );

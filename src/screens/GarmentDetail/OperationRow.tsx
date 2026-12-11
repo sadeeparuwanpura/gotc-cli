@@ -1,5 +1,13 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
-import type { MachineTypeDTO, OperationCompleteness, OperationDTO, ThreadDTO } from '../../api/types';
+import { Fragment, useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import {
+  PLM_COLUMNS,
+  PLM_SPEC_FIELDS,
+  type MachineTypeDTO,
+  type OperationCompleteness,
+  type OperationDTO,
+  type PlmSpecField,
+  type ThreadDTO
+} from '../../api/types';
 import { Num } from '../../components/Num';
 import { CommitTextInput } from '../../components/Field';
 import { formatNumber, zeroPad } from '../../lib/format';
@@ -8,6 +16,11 @@ import { NewThreadForm } from './NewThreadForm';
 import styles from './Operations.module.css';
 
 const NEW_THREAD = '__new__';
+
+/** CR-GOTC-02 R3 — the PLM's own column names label its spec in the thread panel. */
+const PLM_LABELS = Object.fromEntries(
+  PLM_COLUMNS.map((column) => [column.key, column.header])
+) as Record<PlmSpecField, string>;
 
 /** "(2 threads)" only appears when the server actually wrote it — a plain string split. */
 const THREADS_MARKER = '(2 threads)';
@@ -444,6 +457,27 @@ export function OperationRow({
               </div>
 
               <div>
+                {operation.plm ? (
+                  <>
+                    <div className={styles.notesLabel}>
+                      PLM spec{operation.section ? ` · ${operation.section}` : ''}
+                    </div>
+                    <dl className={styles.plmSpec}>
+                      {PLM_SPEC_FIELDS.filter((field) => operation.plm?.[field]).map((field) => (
+                        <Fragment key={field}>
+                          <dt>{PLM_LABELS[field]}</dt>
+                          <dd>{operation.plm?.[field]}</dd>
+                        </Fragment>
+                      ))}
+                      {operation.plm.criticalOperation ? (
+                        <>
+                          <dt>Critical</dt>
+                          <dd className={styles.critical}>Critical operation</dd>
+                        </>
+                      ) : null}
+                    </dl>
+                  </>
+                ) : null}
                 <div className={styles.notesLabel}>Operation notes</div>
                 <CommitTextInput
                   multiline

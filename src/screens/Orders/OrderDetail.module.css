@@ -108,3 +108,14 @@
     min-height: var(--tap-target);
   }
 }
+
+/* CR-GOTC-02 R2 — the cones-left count above the sheet. */
+.countPanel {
+  margin-top: var(--gap-5);
+}
+
+.countInput {
+  width: 96px;
+  text-align: right;
+  font-family: var(--font-mono);
+}

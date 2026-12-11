@@ -45,6 +45,7 @@
   --status-pending: #b4560f;
   --status-approved: #17795a;
   --status-ordered: #16191c;
+  --status-completed: #2f5bd0;
   --status-rejected: #a83070;
 
   /* --- type ----------------------------------------------------------- */

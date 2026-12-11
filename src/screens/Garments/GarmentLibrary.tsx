@@ -1,10 +1,13 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchGarments } from '../../api/endpoints';
+import { ApiError } from '../../api/client';
+import { deleteGarment, fetchGarments } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { usePermission } from '../../auth/usePermission';
+import type { GarmentListItem } from '../../api/types';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, EmptyRow, SkeletonRows, tableStyles } from '../../components/DataTable';
 import { MachineTokenRow } from '../../components/MachineToken';
 import { ErrorNotice, Notice } from '../../components/Notice';
@@ -12,15 +15,46 @@ import { Num } from '../../components/Num';
 import { DEFAULT_PAGE_SIZE, Pagination } from '../../components/Pagination';
 import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
 import { GarmentStatusPill } from '../../components/StatusPill';
+import { describeCascade } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
 import styles from './GarmentLibrary.module.css';
 
-const COLUMNS = 10;
+const COLUMNS = 11;
 
 export function GarmentLibrary(): JSX.Element {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const notice = useRouteNotice();
   const info = usePermission('info');
+  const deleteGate = useDeleteGate();
+
+  /** CR-GOTC-02 R1 — the style waiting on the delete confirmation, and the outcome. */
+  const [confirming, setConfirming] = useState<GarmentListItem | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<{ variant: 'success' | 'warning'; message: string } | null>(
+    null
+  );
+
+  const remove = useMutation({
+    mutationFn: (garment: GarmentListItem) => deleteGarment(garment.id),
+    onSuccess: (_result, garment) => {
+      setConfirming(null);
+      setDeleteNotice({
+        variant: 'success',
+        message: `${garment.styleNumber} deleted with ${describeCascade(garment.operationCount, garment.orderCount)}.`
+      });
+      // The style's orders went with it, so the register and the stock both change.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
+    },
+    onError: (caught: unknown) => {
+      setConfirming(null);
+      setDeleteNotice({
+        variant: 'warning',
+        message: caught instanceof ApiError ? caught.message : 'The garment could not be deleted.'
+      });
+    }
+  });
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -65,6 +99,22 @@ export function GarmentLibrary(): JSX.Element {
       />
 
       {notice ? <Notice variant={notice.variant}>{notice.message}</Notice> : null}
+      {deleteNotice ? <Notice variant={deleteNotice.variant}>{deleteNotice.message}</Notice> : null}
+      {confirming ? (
+        <ConfirmDelete
+          title={`Delete ${confirming.styleNumber} — ${confirming.name}?`}
+          confirmLabel="Delete style"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirming)}
+          onCancel={() => setConfirming(null)}
+        >
+          This also deletes its {describeCascade(confirming.operationCount, confirming.orderCount)}
+          {confirming.orderCount > 0
+            ? ', whatever their status — ordered cones leave the thread stock register with them'
+            : ''}
+          . This cannot be undone.
+        </ConfirmDelete>
+      ) : null}
       <ErrorNotice error={garments.error} />
 
       <div className={styles.filterBar}>
@@ -90,6 +140,7 @@ export function GarmentLibrary(): JSX.Element {
             <th className={tableStyles.right}>Cones</th>
             <th className={tableStyles.right}>Orders</th>
             <th>Status</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -128,6 +179,24 @@ export function GarmentLibrary(): JSX.Element {
               <td>
                 <GarmentStatusPill status={garment.status} />
               </td>
+              <td className={tableStyles.right}>
+                <button
+                  type="button"
+                  className={`${styles.rowDelete} ${deleteGate.can ? '' : styles.rowDeleteLocked}`}
+                  disabled={!deleteGate.can}
+                  aria-disabled={!deleteGate.can || undefined}
+                  aria-label={`Delete ${garment.styleNumber}`}
+                  {...(deleteGate.can ? {} : { title: deleteGate.hint })}
+                  onClick={(event) => {
+                    // The row opens the style; this button must not.
+                    event.stopPropagation();
+                    setDeleteNotice(null);
+                    setConfirming(garment);
+                  }}
+                >
+                  Delete
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -145,7 +214,10 @@ export function GarmentLibrary(): JSX.Element {
         }}
       />
 
-      <FootNote>Select a style to open its detail view.</FootNote>
+      <FootNote>
+        Select a style to open its detail view. Only an admin can delete a style; its operations and
+        cone orders go with it.
+      </FootNote>
     </Screen>
   );
 }

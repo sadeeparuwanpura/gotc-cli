@@ -1,0 +1,123 @@
+/* CR-GOTC-02 R2 — the thread stock register. */
+
+.stats {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: var(--gap-5);
+  margin-bottom: var(--gap-6);
+}
+
+.stat {
+  padding: var(--card-pad) 16px;
+  border-left: 1px solid var(--line-2);
+}
+
+.stat:first-child {
+  border-left: 0;
+}
+
+.statLabel {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: var(--text-stat);
+  font-weight: var(--weight-medium);
+  margin-top: var(--gap-1);
+}
+
+.statNote {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  margin-top: 5px;
+}
+
+/* The figure the register exists for. */
+.available {
+  color: var(--ok);
+}
+
+.toggle {
+  font-size: var(--text-dense);
+  color: var(--accent);
+  padding: 0;
+  white-space: nowrap;
+}
+
+.toggle:hover {
+  text-decoration: underline;
+}
+
+.historyRow > td {
+  background: var(--paper-alt);
+  padding: var(--gap-3) var(--cell-x-edge) var(--card-pad);
+}
+
+.history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-dense);
+}
+
+.history th {
+  text-align: left;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  padding: var(--gap-1) var(--gap-3);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.history td {
+  padding: var(--gap-2) var(--gap-3);
+  border-bottom: 1px solid var(--line-3);
+}
+
+.history .right {
+  text-align: right;
+}
+
+.orderLink {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
+  padding: 0;
+}
+
+.orderLink:hover {
+  text-decoration: underline;
+}
+
+/* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stat:nth-child(3) {
+    border-left: 0;
+  }
+
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--line-2);
+  }
+}
+
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .stat {
+    border-left: 0;
+  }
+
+  .stat + .stat {
+    border-top: 1px solid var(--line-2);
+  }
+}

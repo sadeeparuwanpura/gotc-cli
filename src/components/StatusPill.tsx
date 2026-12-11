@@ -6,6 +6,7 @@ const ORDER_STATUS_COLOUR: Record<OrderStatus, string> = {
   'Pending approval': 'var(--status-pending)',
   Approved: 'var(--status-approved)',
   Ordered: 'var(--status-ordered)',
+  Completed: 'var(--status-completed)',
   Rejected: 'var(--status-rejected)'
 };
 

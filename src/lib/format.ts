@@ -64,6 +64,16 @@ export function zeroPad(value: number, length = 2): string {
   return String(value).padStart(length, '0');
 }
 
+/** "1 thread", "3 threads" — counts in sentences. */
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** CR-GOTC-02 R1 — "12 operations and 2 cone orders": what a style's delete takes with it. */
+export function describeCascade(operationCount: number, orderCount: number): string {
+  return `${plural(operationCount, 'operation')} and ${plural(orderCount, 'cone order')}`;
+}
+
 /**
  * The arithmetic line under a thread row, exactly as the spec writes it — plus the reason
  * when consumption is not what decided the number.

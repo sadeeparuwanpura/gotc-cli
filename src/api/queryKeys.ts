@@ -27,5 +27,8 @@ export const queryKeys = {
   operations: (garmentId: string) => ['operations', garmentId] as const,
   orders: (status: string, search: string, page = 1) => ['orders', status, search, page] as const,
   allOrders: ['orders'] as const,
-  order: (id: string) => ['order', id] as const
+  order: (id: string) => ['order', id] as const,
+  /** CR-GOTC-02 R2 — derived from the orders, so any order mutation invalidates it too. */
+  threadStock: (page = 1, search = '', limit = 25) => ['threadStock', page, search, limit] as const,
+  allThreadStock: ['threadStock'] as const
 };

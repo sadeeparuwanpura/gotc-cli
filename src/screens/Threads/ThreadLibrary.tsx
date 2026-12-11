@@ -9,8 +9,9 @@ import {
   type ThreadInput
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { usePermission } from '../../auth/usePermission';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, EmptyRow, SkeletonRows, tableStyles } from '../../components/DataTable';
 import { Field, FormPanel, fieldStyles } from '../../components/Field';
 import { ErrorNotice, Notice } from '../../components/Notice';
@@ -58,7 +59,10 @@ function toDraft(thread: ThreadDTO): Draft {
 export function ThreadLibrary(): JSX.Element {
   const queryClient = useQueryClient();
   const master = usePermission('master');
+  const deleteGate = useDeleteGate();
 
+  /** CR-GOTC-02 R1 — the thread waiting on the delete confirmation. */
+  const [confirming, setConfirming] = useState<ThreadDTO | null>(null);
   const [editing, setEditing] = useState<ThreadDTO | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -109,11 +113,13 @@ export function ThreadLibrary(): JSX.Element {
   const remove = useMutation({
     mutationFn: (thread: ThreadDTO) => deleteThread(thread.id),
     onSuccess: (_result, thread) => {
+      setConfirming(null);
       setNotice(`${thread.ticket} ${thread.brand} removed from the library.`);
       refresh();
     },
     onError: (caught: unknown) => {
       // "…is assigned to 4 operations. Set it inactive instead of deleting it."
+      setConfirming(null);
       setNotice(caught instanceof ApiError ? caught.message : 'The thread could not be removed.');
     }
   });
@@ -254,6 +260,18 @@ export function ThreadLibrary(): JSX.Element {
         </FormPanel>
       ) : null}
 
+      {confirming ? (
+        <ConfirmDelete
+          title={`Delete ${confirming.ticket} ${confirming.brand} · ${confirming.composition} from the thread library?`}
+          confirmLabel="Delete thread"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirming)}
+          onCancel={() => setConfirming(null)}
+        >
+          This cannot be undone. Cone orders that already list this thread keep their own copy of it.
+        </ConfirmDelete>
+      ) : null}
+
       <ErrorNotice error={threads.error} />
 
       <div className={listStyles.filterBar}>
@@ -292,11 +310,11 @@ export function ThreadLibrary(): JSX.Element {
 
           {rows.map((thread) => {
             const inUse = thread.usage.styles > 0;
-            const deleteHint = inUse
-              ? `In use on ${thread.usage.styles} style(s)`
-              : master.can
-                ? undefined
-                : master.hint;
+            const deleteHint = !deleteGate.can
+              ? deleteGate.hint
+              : inUse
+                ? `In use on ${thread.usage.styles} style(s)`
+                : undefined;
 
             return (
               <tr key={thread.id}>
@@ -343,11 +361,11 @@ export function ThreadLibrary(): JSX.Element {
                     </button>
                     <button
                       type="button"
-                      className={`${styles.action} ${inUse || !master.can ? styles.actionLocked : ''}`}
-                      disabled={!master.can || inUse}
-                      aria-disabled={!master.can || inUse || undefined}
+                      className={`${styles.action} ${inUse || !deleteGate.can ? styles.actionLocked : ''}`}
+                      disabled={!deleteGate.can || inUse}
+                      aria-disabled={!deleteGate.can || inUse || undefined}
                       {...(deleteHint ? { title: deleteHint } : {})}
-                      onClick={() => remove.mutate(thread)}
+                      onClick={() => setConfirming(thread)}
                     >
                       Delete
                     </button>
@@ -372,8 +390,8 @@ export function ThreadLibrary(): JSX.Element {
       />
 
       <FootNote>
-        {master.can ? '' : `${master.hint}. `}A thread cannot be deleted while it is assigned to an
-        operation. Threads can also be created inline from any thread position on an operation.
+        {master.can ? '' : `${master.hint}. `}Only an admin can delete a thread, and not while it is
+        assigned to an operation. Threads can also be created inline from any thread position on an operation.
       </FootNote>
     </Screen>
   );

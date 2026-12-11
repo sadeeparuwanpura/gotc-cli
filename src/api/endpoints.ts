@@ -16,6 +16,8 @@ import type {
   OperationDTO,
   OrderDTO,
   OrderListResponse,
+  PlmImportReport,
+  PlmRowInput,
   PositionName,
   Role,
   RolePermissionRow,
@@ -23,6 +25,7 @@ import type {
   SessionResponse,
   ThreadDTO,
   ThreadListResponse,
+  ThreadStockResponse,
   UserListItem,
   UserListResponse
 } from './types';
@@ -292,6 +295,11 @@ export const importOperations = (
  */
 export async function downloadOperationsTemplate(garmentId: string): Promise<void> {
   const { blob, filename } = await api.getBlob(`/garments/${garmentId}/operations/template`);
+  saveBlob(blob, filename);
+}
+
+/** Saves a downloaded file through a temporary `<a download>`. */
+function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -339,3 +347,50 @@ export const rejectOrder = (id: string, note?: string): Promise<OrderDTO> =>
 
 export const placeOrder = (id: string, note?: string): Promise<OrderDTO> =>
   api.post<OrderDTO>(`/orders/${id}/place`, note === undefined ? {} : { note });
+
+/** CR-GOTC-02 R1 — Admin only, at any status. */
+export const deleteOrder = (id: string): Promise<void> => api.delete(`/orders/${id}`);
+
+/** CR-GOTC-02 R2 — one count per order line, named by its snapshot thread id and colour. */
+export interface RemainingInput {
+  lines: { threadId: string; colour: string; cones: number }[];
+  note?: string;
+}
+
+/** Ordered → Completed: production has closed and the left-over cones are counted. */
+export const completeOrder = (id: string, input: RemainingInput): Promise<OrderDTO> =>
+  api.post<OrderDTO>(`/orders/${id}/complete`, input);
+
+/** Corrects the count on an order that is already completed. */
+export const updateRemaining = (id: string, input: RemainingInput): Promise<OrderDTO> =>
+  api.patch<OrderDTO>(`/orders/${id}/remaining`, input);
+
+// --- thread stock (CR-GOTC-02 R2) --------------------------------------------
+
+export const fetchThreadStock = (
+  params: ListParams = {},
+  signal?: AbortSignal
+): Promise<ThreadStockResponse> =>
+  api.get<ThreadStockResponse>(`/thread-stock${query({ ...params })}`, signal);
+
+// --- PLM import and export (CR-GOTC-02 R3) -------------------------------------
+
+export interface ImportPlmInput {
+  mode: ImportMode;
+  dryRun: boolean;
+  /** One colour for every operation — the PLM carries none. */
+  colourCode: string;
+  rows: PlmRowInput[];
+}
+
+export const importPlmOperations = (
+  garmentId: string,
+  body: ImportPlmInput
+): Promise<PlmImportReport> =>
+  api.post<PlmImportReport>(`/garments/${garmentId}/operations/import-plm`, body);
+
+/** The garment's operations in the PLM's own layout, saved as `<STYLE>-PLM.xlsx`. */
+export async function downloadPlmExport(garmentId: string): Promise<void> {
+  const { blob, filename } = await api.getBlob(`/garments/${garmentId}/operations/plm-export`);
+  saveBlob(blob, filename);
+}

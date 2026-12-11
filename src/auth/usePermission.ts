@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchRolePermissions } from '../api/endpoints';
 import { queryKeys } from '../api/queryKeys';
-import type { Permission } from '../api/types';
+import { DELETE_ROLE, type Permission } from '../api/types';
 import { joinWithOr } from '../lib/format';
 import { useSession } from './SessionProvider';
 
@@ -48,4 +48,18 @@ export function useRolePermissions() {
     queryFn: ({ signal }) => fetchRolePermissions(signal),
     staleTime: 5 * 60 * 1000
   });
+}
+
+/**
+ * CR-GOTC-02 R1 — deleting a garment, cone order, thread, machine type or fabric is fixed to
+ * the Admin role. It is not a cell in the matrix (the server checks the role itself), so the
+ * hint states that fact rather than being computed from who holds a permission.
+ */
+export function useDeleteGate(): PermissionGate {
+  const { user } = useSession();
+  if (user?.role === DELETE_ROLE) {
+    return { can: true, hint: '', lock: { disabled: false } };
+  }
+  const hint = 'Only an admin can delete this';
+  return { can: false, hint, lock: { disabled: true, title: hint } };
 }

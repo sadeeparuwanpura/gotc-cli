@@ -34,9 +34,74 @@ export const ORDER_STATUSES = [
   'Pending approval',
   'Approved',
   'Ordered',
+  'Completed',
   'Rejected'
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * CR-GOTC-02 R1 — the one role that may delete a garment, cone order, thread, machine type or
+ * fabric. Fixed, not a matrix cell: the server checks the role itself.
+ */
+export const DELETE_ROLE: Role = 'ADMIN';
+
+/**
+ * CR-GOTC-02 R3 — the PLM operation-breakdown columns, mirrored from the server's
+ * `constants/domain.ts`. The import matches a sheet's headers to these loosely; the export
+ * writes them exactly.
+ */
+export const PLM_COLUMNS = [
+  { key: 'sequence', header: 'Sequence Number' },
+  { key: 'description', header: 'Operation Description' },
+  { key: 'machineCode', header: 'Machine Code' },
+  { key: 'machineConversion', header: 'Machine Conversion' },
+  { key: 'stitchCount', header: 'Stitch Count' },
+  { key: 'stitchCountUom', header: 'Stitch Count UOM' },
+  { key: 'needleType', header: 'Needle Type' },
+  { key: 'needleSize', header: 'Needle Size' },
+  { key: 'needleThread', header: 'Needle Thread - Size/Type' },
+  { key: 'bobbinThread', header: 'Bobbin Thread - Size/Type' },
+  { key: 'spreaderThread', header: 'Spreader Thread - Size/Type' },
+  { key: 'cutAllowance', header: 'Cut Allowance' },
+  { key: 'seamFinishWidth', header: 'Seam Finish Width' },
+  { key: 'seamAllowance', header: 'Seam Allowance' },
+  { key: 'footSize', header: 'Foot Size' },
+  { key: 'footPressure', header: 'Foot Pressure' },
+  { key: 'trims', header: 'Trims' },
+  { key: 'feedDogHeight', header: 'Feed Dog Height' },
+  { key: 'threadTension', header: 'Thread Tension' },
+  { key: 'bindingFolderType', header: 'Binding Folder Type' },
+  { key: 'attachment', header: 'Attachment' },
+  { key: 'comment', header: 'Comment' },
+  { key: 'criticalOperation', header: 'Is Critical Operation' },
+  { key: 'seamLengthCm', header: 'Seam Length (cm)' },
+  { key: 'colourCode', header: 'Colour Code' }
+] as const;
+export type PlmColumnKey = (typeof PLM_COLUMNS)[number]['key'];
+
+/** The PLM text fields an operation keeps — mirrors `PLM_SPEC_FIELDS` on the server. */
+export const PLM_SPEC_FIELDS = [
+  'machineCode',
+  'machineConversion',
+  'stitchCount',
+  'stitchCountUom',
+  'needleType',
+  'needleSize',
+  'needleThread',
+  'bobbinThread',
+  'spreaderThread',
+  'cutAllowance',
+  'seamFinishWidth',
+  'seamAllowance',
+  'footSize',
+  'footPressure',
+  'trims',
+  'feedDogHeight',
+  'threadTension',
+  'bindingFolderType',
+  'attachment'
+] as const;
+export type PlmSpecField = (typeof PLM_SPEC_FIELDS)[number];
 
 export const ROUNDING_MODES = ['PER_THREAD', 'PER_THREAD_PLUS_SAFETY', 'ORDER_TOTAL'] as const;
 export type RoundingMode = (typeof ROUNDING_MODES)[number];
@@ -389,7 +454,13 @@ export interface OperationDTO {
    */
   threadCodes: string[];
   positions: OperationPositionDTO[];
+  /** CR-GOTC-02 R3 — the PLM section heading ("SLEEVE"). '' when there is none. Absent on an older server. */
+  section?: string;
+  /** CR-GOTC-02 R3 — the PLM spec as the PLM wrote it. Null unless imported from a PLM sheet. */
+  plm?: OperationPlmDTO | null;
 }
+
+export type OperationPlmDTO = Record<PlmSpecField, string> & { criticalOperation: boolean };
 
 // --- operations import (R2) --------------------------------------------------
 
@@ -427,6 +498,48 @@ export interface ImportReport {
   imported: number;
 }
 
+// --- PLM import (CR-GOTC-02 R3) ----------------------------------------------
+
+/** One PLM sheet row, cells keyed by column. Every value is a string — the server decides. */
+export interface PlmRowInput {
+  /** The sheet's own row number. */
+  row: number;
+  cells: Partial<Record<PlmColumnKey, string>>;
+}
+
+export interface PlmImportSummary {
+  rows: number;
+  complete: number;
+  incomplete: number;
+  sections: number;
+  skipped: number;
+  withoutSeamLength: number;
+}
+
+export interface PlmSkippedRow {
+  row: number;
+  section: string;
+  name: string;
+  machineCode: string;
+}
+
+export interface PlmUnmatchedThread {
+  text: string;
+  rows: number[];
+}
+
+/** `problems` block the import; `warnings`, `skipped` and `unmatchedThreads` do not. */
+export interface PlmImportReport {
+  ok: boolean;
+  problems: ImportProblem[];
+  warnings: ImportProblem[];
+  summary: PlmImportSummary;
+  sections: string[];
+  skipped: PlmSkippedRow[];
+  unmatchedThreads: PlmUnmatchedThread[];
+  imported: number;
+}
+
 // --- cone orders ------------------------------------------------------------
 
 export interface OrderLineDTO {
@@ -443,6 +556,8 @@ export interface OrderLineDTO {
   /** Cones that must stand on the line at once — one per position slot. */
   threadingCones: number;
   cones: number;
+  /** CR-GOTC-02 R2 — counted when production closed. Null until completed; absent on an older server. */
+  remainingCones?: number | null;
 }
 
 export interface OrderRowDTO {
@@ -469,6 +584,9 @@ export interface OrderListItem {
   createdAt: string;
   approvedByName: string | null;
   approvedAt: string | null;
+  /** CR-GOTC-02 R2 — set together when production closes. */
+  completedByName?: string | null;
+  completedAt?: string | null;
   note: string;
 }
 
@@ -488,6 +606,54 @@ export interface OrderListResponse {
   limit: number;
   counts: OrderStatusCounts;
   totals: { cones: number; orders: number };
+}
+
+// --- thread stock (CR-GOTC-02 R2) --------------------------------------------
+
+export interface ThreadStockOrderRef {
+  orderId: string;
+  code: string;
+  styleNumber: string;
+  garmentName: string;
+  status: OrderStatus;
+  orderedAt: string;
+  cones: number;
+  /** Null while production is still running. */
+  remainingCones: number | null;
+  completedAt: string | null;
+}
+
+/** Every cone bought of one (thread, colour), and how many were left when production closed. */
+export interface ThreadStockRow {
+  key: string;
+  threadId: string;
+  brand: string;
+  ticket: number;
+  composition: string;
+  colour: string;
+  coneYieldM: number;
+  orderCount: number;
+  conesOrdered: number;
+  conesInProduction: number;
+  conesUsed: number;
+  conesAvailable: number;
+  /** An upper bound — a part-used cone holds less than its yield. */
+  metresAvailable: number;
+  lastOrderedAt: string;
+  orders: ThreadStockOrderRef[];
+}
+
+export interface ThreadStockTotals {
+  threads: number;
+  orders: number;
+  conesOrdered: number;
+  conesInProduction: number;
+  conesUsed: number;
+  conesAvailable: number;
+}
+
+export interface ThreadStockResponse extends Paginated<ThreadStockRow> {
+  totals: ThreadStockTotals;
 }
 
 // --- errors -----------------------------------------------------------------

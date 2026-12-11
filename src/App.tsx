@@ -10,6 +10,8 @@ import { OrderRegister } from './screens/Orders/OrderRegister';
 import { OrderRegisterPrint } from './screens/Orders/OrderRegisterPrint';
 import { OrderDetail } from './screens/Orders/OrderDetail';
 import { ThreadLibrary } from './screens/Threads/ThreadLibrary';
+import { ThreadStock } from './screens/ThreadStock/ThreadStock';
+import { ThreadStockPrint } from './screens/ThreadStock/ThreadStockPrint';
 import { MachineTypes } from './screens/MachineTypes/MachineTypes';
 import { FabricLibrary } from './screens/Fabrics/FabricLibrary';
 import { Users } from './screens/Users/Users';
@@ -31,6 +33,9 @@ export function App(): JSX.Element {
           <Route path="/orders" element={<OrderRegister />} />
           <Route path="/orders/print" element={<OrderRegisterPrint />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
+
+          <Route path="/thread-stock" element={<ThreadStock />} />
+          <Route path="/thread-stock/print" element={<ThreadStockPrint />} />
 
           <Route path="/threads" element={<ThreadLibrary />} />
           <Route path="/machine-types" element={<MachineTypes />} />

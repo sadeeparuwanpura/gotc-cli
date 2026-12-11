@@ -263,3 +263,21 @@ both under ADMINISTRATION. `PERMISSION_LABELS` moved to `Roles.tsx` and is expor
 
 No PDF service (the browser prints), file uploads, notifications, audit log, soft-delete UI,
 i18n, mobile layout, CI, Docker or deployment configuration. No `git init`.
+
+---
+
+## CR-GOTC-02 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-02. On this side:
+
+- **`useDeleteGate` hard-codes its hint** — "Only an admin can delete this". This is the one
+  deliberate exception to "never hard-code who may edit": delete is fixed to the Admin role, not
+  read from the matrix, so there is nothing to compute.
+- **Every delete asks once, inline** (`components/ConfirmDelete.tsx`) — a panel, not a modal,
+  like the import panel. Cancel takes focus. A garment's confirmation names the operations and
+  orders that go with it.
+- **One upload control, two layouts.** `ImportOperations` recognises the GOTC template by its
+  `Operations` sheet and otherwise searches every sheet (first 30 rows) for a PLM header row —
+  `plmSheet.ts`. `.csv` / `.tsv` exports are read too, including quoted multi-line comments.
+- **Thread stock** is its own screen under Planning, with a printable data sheet at
+  `/thread-stock/print`. Any order mutation invalidates it, since it is derived from orders.

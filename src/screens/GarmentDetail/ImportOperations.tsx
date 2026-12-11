@@ -1,25 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
-import { downloadOperationsTemplate, importOperations } from '../../api/endpoints';
+import {
+  downloadOperationsTemplate,
+  importOperations,
+  importPlmOperations
+} from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
 import type { PermissionGate } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { DataTable, tableStyles } from '../../components/DataTable';
-import { FormPanel, fieldStyles } from '../../components/Field';
+import { Field, FormPanel, fieldStyles } from '../../components/Field';
 import { Notice } from '../../components/Notice';
 import type {
   ImportMode,
   ImportPositionName,
   ImportProblem,
   ImportReport,
-  ImportRowInput
+  ImportRowInput,
+  PlmImportReport,
+  PlmRowInput
 } from '../../api/types';
+import { plural } from '../../lib/format';
+import { cellToString, parseDelimited, readPlmSheet, type SheetRow } from './plmSheet';
 import styles from './ImportOperations.module.css';
-
-/** A single cell as `read-excel-file` hands it back — never read statically, see `handleFile`. */
-type SheetCell = string | number | boolean | Date | null;
-type SheetRow = SheetCell[];
 
 const POSITION_COLUMNS: ReadonlyArray<{
   position: ImportPositionName;
@@ -46,15 +50,6 @@ const POSITION_COLUMNS: ReadonlyArray<{
 
 function normalise(text: string): string {
   return text.trim().toLowerCase();
-}
-
-/** Every cell becomes a string — the server decides everything from there. */
-function cellToString(value: SheetCell | undefined): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (value instanceof Date) return value.toISOString();
-  return value;
 }
 
 function headerIndex(headerRow: SheetRow): Map<string, number> {
@@ -119,6 +114,50 @@ export function parseOperationsSheet(sheet: SheetRow[]): ImportRowInput[] {
   return rows;
 }
 
+/** The GOTC template's `Operations` sheet — told apart from a PLM sheet by its own headers. */
+function isTemplateSheet(sheet: readonly SheetRow[]): boolean {
+  const index = headerIndex(sheet[0] ?? []);
+  return index.has('seq') && index.has('machine type');
+}
+
+/**
+ * CR-GOTC-02 R3 — one upload control, two layouts. The GOTC template is recognised by its
+ * `Operations` sheet; anything else is searched, sheet by sheet, for a PLM breakdown header.
+ */
+type ParsedSheet =
+  | { format: 'template'; rows: ImportRowInput[] }
+  | { format: 'plm'; rows: PlmRowInput[] };
+
+async function readImportFile(file: File): Promise<ParsedSheet | null> {
+  if (/\.(csv|tsv|txt)$/i.test(file.name)) {
+    const rows = readPlmSheet(parseDelimited(await file.text()));
+    return rows ? { format: 'plm', rows } : null;
+  }
+
+  // Loaded on demand so the main bundle never carries a spreadsheet parser.
+  const { default: readXlsxFile } = await import('read-excel-file/browser');
+  const sheets = await readXlsxFile(file);
+
+  const template = sheets.find((entry) => entry.sheet === 'Operations' && isTemplateSheet(entry.data));
+  if (template) return { format: 'template', rows: parseOperationsSheet(template.data) };
+
+  for (const entry of sheets) {
+    const rows = readPlmSheet(entry.data);
+    if (rows) return { format: 'plm', rows };
+  }
+  return null;
+}
+
+/** "3, 4, 5 and 9 more" — rows named in a sentence without running on. */
+function rowList(rows: readonly number[]): string {
+  const shown = rows.slice(0, 8).join(', ');
+  return rows.length > 8 ? `${shown} and ${rows.length - 8} more` : shown;
+}
+
+type CheckedReport =
+  | { format: 'template'; report: ImportReport }
+  | { format: 'plm'; report: PlmImportReport };
+
 interface ImportOperationsProps {
   garmentId: string;
   /** The garment's current operation count — decides whether the mode radios appear. */
@@ -131,9 +170,10 @@ interface ImportOperationsProps {
 }
 
 /**
- * The inline Excel import panel — not a modal, same `FormPanel` shell as the thread library's
- * and fabric library's forms. Every row is checked with `dryRun: true` before anything is
- * saved; a passed check can then be committed with `dryRun: false`.
+ * The inline import panel — not a modal, same `FormPanel` shell as the thread library's and
+ * fabric library's forms. It takes the GOTC template or the factory's PLM operation-breakdown
+ * export (CR-GOTC-02 R3), told apart automatically. Every row is checked with `dryRun: true`
+ * before anything is saved; a passed check can then be committed with `dryRun: false`.
  */
 export function ImportOperations({
   garmentId,
@@ -149,10 +189,12 @@ export function ImportOperations({
   const [fileName, setFileName] = useState('');
   const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState('');
-  const [rows, setRows] = useState<ImportRowInput[] | null>(null);
-  const [report, setReport] = useState<ImportReport | null>(null);
+  const [parsed, setParsed] = useState<ParsedSheet | null>(null);
+  const [checked, setChecked] = useState<CheckedReport | null>(null);
   const [mode, setMode] = useState<ImportMode>('append');
   const [confirmReplace, setConfirmReplace] = useState(false);
+  /** CR-GOTC-02 R3 — the PLM carries no colour, so one code is given for the whole sheet. */
+  const [colourCode, setColourCode] = useState('');
 
   useEffect(() => {
     if (focusUpload) fileInputRef.current?.focus();
@@ -168,17 +210,38 @@ export function ImportOperations({
   /** Re-checking a new file starts over — the previous report no longer describes this upload. */
   function resetCheck(): void {
     setFileError('');
-    setRows(null);
-    setReport(null);
+    setParsed(null);
+    setChecked(null);
     setConfirmReplace(false);
   }
 
   const check = useMutation({
-    mutationFn: (input: { parsedRows: ImportRowInput[]; checkMode: ImportMode }) =>
-      importOperations(garmentId, { mode: input.checkMode, dryRun: true, rows: input.parsedRows }),
+    mutationFn: async (input: {
+      sheet: ParsedSheet;
+      checkMode: ImportMode;
+      colour: string;
+    }): Promise<CheckedReport> =>
+      input.sheet.format === 'plm'
+        ? {
+            format: 'plm',
+            report: await importPlmOperations(garmentId, {
+              mode: input.checkMode,
+              dryRun: true,
+              colourCode: input.colour,
+              rows: input.sheet.rows
+            })
+          }
+        : {
+            format: 'template',
+            report: await importOperations(garmentId, {
+              mode: input.checkMode,
+              dryRun: true,
+              rows: input.sheet.rows
+            })
+          },
     onSuccess: (result, input) => {
-      setReport(result);
-      setRows(input.parsedRows);
+      setChecked(result);
+      setParsed(input.sheet);
     },
     onError: (caught: unknown) => {
       setFileError(caught instanceof ApiError ? caught.message : 'The sheet could not be checked.');
@@ -186,15 +249,42 @@ export function ImportOperations({
   });
 
   const commit = useMutation({
-    mutationFn: () => importOperations(garmentId, { mode, dryRun: false, rows: rows ?? [] }),
+    mutationFn: async (): Promise<CheckedReport> => {
+      if (!parsed) throw new Error('Nothing to import.');
+      return parsed.format === 'plm'
+        ? {
+            format: 'plm',
+            report: await importPlmOperations(garmentId, {
+              mode,
+              dryRun: false,
+              colourCode,
+              rows: parsed.rows
+            })
+          }
+        : {
+            format: 'template',
+            report: await importOperations(garmentId, { mode, dryRun: false, rows: parsed.rows })
+          };
+    },
     onSuccess: (result) => {
       invalidate();
-      onNotice(
-        `${result.imported} operations imported from Excel.` +
-          (result.summary.incomplete > 0
-            ? ` ${result.summary.incomplete} still need threads or colours.`
-            : '')
-      );
+      if (result.format === 'plm') {
+        const { summary } = result.report;
+        onNotice(
+          `${result.report.imported} operations imported from the PLM sheet.` +
+            (summary.incomplete > 0 ? ` ${summary.incomplete} still need threads or colours.` : '') +
+            (summary.withoutSeamLength > 0
+              ? ` ${plural(summary.withoutSeamLength, 'operation')} still need a seam length.`
+              : '')
+        );
+      } else {
+        onNotice(
+          `${result.report.imported} operations imported from Excel.` +
+            (result.report.summary.incomplete > 0
+              ? ` ${result.report.summary.incomplete} still need threads or colours.`
+              : '')
+        );
+      }
       onClose();
     },
     onError: (caught: unknown) => {
@@ -204,12 +294,19 @@ export function ImportOperations({
         const problems = Array.isArray(caught.details.problems)
           ? (caught.details.problems as ImportProblem[])
           : [];
+        if (parsed?.format === 'plm' && caught.details.summary) {
+          setChecked({ format: 'plm', report: { ...(caught.details as unknown as PlmImportReport), problems, ok: false } });
+          return;
+        }
         const summary = caught.details.summary as ImportReport['summary'] | undefined;
-        setReport({
-          ok: false,
-          problems,
-          summary: summary ?? { rows: rows?.length ?? 0, complete: 0, incomplete: 0 },
-          imported: 0
+        setChecked({
+          format: 'template',
+          report: {
+            ok: false,
+            problems,
+            summary: summary ?? { rows: parsed?.rows.length ?? 0, complete: 0, incomplete: 0 },
+            imported: 0
+          }
         });
         return;
       }
@@ -222,21 +319,25 @@ export function ImportOperations({
     setFileName(file.name);
     setReading(true);
     try {
-      // Loaded on demand so the main bundle never carries a spreadsheet parser.
-      const { readSheet } = await import('read-excel-file/browser');
-      const sheet = (await readSheet(file, 'Operations')) as SheetRow[];
-      check.mutate({ parsedRows: parseOperationsSheet(sheet), checkMode: mode });
-    } catch (caught) {
-      // `readSheet` runs in a Web Worker by default, so the error crosses a postMessage
-      // boundary and loses its prototype chain — `.name` survives that, `instanceof` does not.
-      const noSheet = caught instanceof Error && caught.name === 'SheetNotFoundError';
-      setFileError(
-        noSheet
-          ? 'The file has no Operations sheet. Download the template and fill that in.'
-          : 'That file could not be read. Upload the .xlsx template from GOTC.'
-      );
+      const sheet = await readImportFile(file);
+      if (!sheet) {
+        setFileError(
+          'That file is neither the GOTC template nor a PLM operation breakdown. Download the template, or upload the PLM export with its header row (Operation Description, Machine Code …).'
+        );
+        return;
+      }
+      check.mutate({ sheet, checkMode: mode, colour: colourCode });
+    } catch {
+      setFileError('That file could not be read. Upload the .xlsx template from GOTC, or a PLM export.');
     } finally {
       setReading(false);
+    }
+  }
+
+  /** A new colour changes which operations are complete, so a PLM sheet is checked again. */
+  function recheckColour(): void {
+    if (parsed?.format === 'plm' && !check.isPending) {
+      check.mutate({ sheet: parsed, checkMode: mode, colour: colourCode });
     }
   }
 
@@ -249,18 +350,21 @@ export function ImportOperations({
   }
 
   const busy = reading || check.isPending || commit.isPending;
-  const importedCount = rows?.length ?? 0;
+  const report = checked?.report ?? null;
+  const plmReport = checked?.format === 'plm' ? checked.report : null;
+  const importedCount = plmReport ? plmReport.summary.rows : (parsed?.rows.length ?? 0);
   const fromSequence = operationCount + 1;
   const toSequence = operationCount + importedCount;
   const canImport =
     report?.ok === true &&
-    rows !== null &&
+    parsed !== null &&
+    importedCount > 0 &&
     !busy &&
     (operationCount === 0 || mode === 'append' || confirmReplace);
 
   return (
     <FormPanel
-      title="Import operations from Excel"
+      title="Import operations — GOTC template or PLM sheet"
       actions={
         <>
           <Button
@@ -286,9 +390,11 @@ export function ImportOperations({
           >
             Download template (.xlsx)
           </Button>
+          <span className={fieldStyles.hint}>— or export the operation breakdown from PLM.</span>
         </li>
         <li className={styles.step}>
           <span className={styles.stepLabel}>Fill it in Excel</span>
+          <span className={fieldStyles.hint}>A PLM export needs no changes.</span>
         </li>
         <li className={styles.step}>
           <span className={styles.stepLabel}>Upload the filled sheet</span>
@@ -303,7 +409,7 @@ export function ImportOperations({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.csv,.tsv,.txt"
             className="srOnly"
             aria-label="Upload filled sheet"
             disabled={!gate.can || busy}
@@ -314,18 +420,46 @@ export function ImportOperations({
               if (file) void handleFile(file);
             }}
           />
-          <span className={fieldStyles.hint}>.xlsx only, up to 300 operations.</span>
-          {fileName ? <span className={`${styles.fileName} mono`}>{fileName}</span> : null}
+          <span className={fieldStyles.hint}>
+            .xlsx, .csv or .tsv — the GOTC template or a PLM breakdown, up to 300 operations.
+          </span>
+          {fileName ? (
+            <span className={`${styles.fileName} mono`}>
+              {fileName}
+              {parsed ? (parsed.format === 'plm' ? ' · PLM operation breakdown' : ' · GOTC template') : ''}
+            </span>
+          ) : null}
         </li>
       </ol>
+
+      <div className={styles.plmColour}>
+        <Field
+          label="Colour code for every operation (PLM sheets)"
+          htmlFor="plm-colour"
+          hint="The PLM carries no thread colour. Enter the shade the style is sewn in, e.g. WHITE or C9573 — a Colour Code column on the sheet overrides it row by row."
+        >
+          <input
+            id="plm-colour"
+            className={`${fieldStyles.input} ${styles.colourInput}`}
+            value={colourCode}
+            disabled={!gate.can || busy}
+            onChange={(event) => setColourCode(event.target.value.toUpperCase())}
+            onBlur={recheckColour}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+          />
+        </Field>
+      </div>
 
       {fileError ? <Notice variant="warning">{fileError}</Notice> : null}
 
       {report && report.problems.length > 0 ? (
         <>
           <Notice variant="warning">
-            {report.summary.rows} rows checked · {report.problems.length} problems. Nothing has been
-            saved. Fix the sheet and upload it again.
+            {plmReport ? plmReport.summary.rows : report.summary.rows} rows checked ·{' '}
+            {report.problems.length} problems. Nothing has been saved. Fix the sheet and upload it
+            again.
           </Notice>
           <DataTable hoverRows>
             <thead>
@@ -348,13 +482,88 @@ export function ImportOperations({
         </>
       ) : null}
 
-      {report && report.ok ? (
+      {report && report.ok && !plmReport ? (
         <Notice variant="success">
           All {report.summary.rows} rows passed. {report.summary.complete} operations are complete
           {report.summary.incomplete > 0
             ? `; ${report.summary.incomplete} still need threads or colours.`
             : '.'}
         </Notice>
+      ) : null}
+
+      {plmReport && plmReport.ok ? (
+        <Notice variant="success">
+          The PLM sheet passed. {plural(plmReport.summary.rows, 'operation')}
+          {plmReport.summary.sections > 0
+            ? ` in ${plural(plmReport.summary.sections, 'section')}`
+            : ''}{' '}
+          will import in sheet order; {plmReport.summary.complete} are complete
+          {plmReport.summary.incomplete > 0
+            ? `, ${plmReport.summary.incomplete} still need threads or colours.`
+            : '.'}
+        </Notice>
+      ) : null}
+
+      {plmReport && plmReport.summary.withoutSeamLength > 0 ? (
+        <Notice variant="warning">
+          {plural(plmReport.summary.withoutSeamLength, 'operation')} will import with no seam
+          length — the PLM sheet carries none. Enter each one on the operations table before ordering
+          cones: an operation with no seam length orders no thread.
+        </Notice>
+      ) : null}
+
+      {plmReport && plmReport.unmatchedThreads.length > 0 ? (
+        <Notice variant="warning">
+          These thread names are not in the thread library, so those positions import unassigned.
+          Add the thread to the library (its brand and ticket must appear in the PLM name), or pick
+          it on the operation after import:
+          <ul className={styles.plmList}>
+            {plmReport.unmatchedThreads.map((entry) => (
+              <li key={entry.text}>
+                <span className="mono">“{entry.text}”</span> — rows {rowList(entry.rows)}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+
+      {plmReport && plmReport.warnings.length > 0 ? (
+        <DataTable hoverRows>
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Column</th>
+              <th>Not used</th>
+            </tr>
+          </thead>
+          <tbody>
+            {plmReport.warnings.map((warning, index) => (
+              <tr key={`${warning.row}-${warning.column}-${index}`}>
+                <td className={tableStyles.mono}>{warning.row}</td>
+                <td>{warning.column}</td>
+                <td>{warning.message}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      ) : null}
+
+      {plmReport && plmReport.skipped.length > 0 ? (
+        <div className={styles.skipped}>
+          <div className={styles.modeIntro}>
+            {plural(plmReport.skipped.length, 'row')} sew nothing and are left out — they use no
+            thread:
+          </div>
+          <ul className={styles.plmList}>
+            {plmReport.skipped.map((entry) => (
+              <li key={entry.row}>
+                Row <span className="mono">{entry.row}</span>
+                {entry.section ? ` · ${entry.section}` : ''} · {entry.name || 'no description'}{' '}
+                <span className="mono">({entry.machineCode || 'no machine code'})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {report?.ok && operationCount > 0 ? (

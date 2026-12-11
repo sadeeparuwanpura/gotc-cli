@@ -17,8 +17,9 @@ import {
   type MachineTypeUsage,
   type PositionName
 } from '../../api/types';
-import { usePermission } from '../../auth/usePermission';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, tableStyles } from '../../components/DataTable';
 import { CommitNumberInput, Field, FormPanel, fieldStyles } from '../../components/Field';
 import { Notice } from '../../components/Notice';
@@ -124,9 +125,12 @@ function positionsChanged(draft: PositionDraft[], original: MachineTypeDTO): boo
 export function MachineTypes(): JSX.Element {
   const queryClient = useQueryClient();
   const master = usePermission('master');
+  const deleteGate = useDeleteGate();
 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  /** CR-GOTC-02 R1 — the machine type waiting on the delete confirmation. */
+  const [confirming, setConfirming] = useState<MachineTypeDTO | null>(null);
   const [editing, setEditing] = useState<MachineTypeDTO | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [page, setPage] = useState(1);
@@ -188,11 +192,13 @@ export function MachineTypes(): JSX.Element {
   const remove = useMutation({
     mutationFn: (machineType: MachineTypeDTO) => deleteMachineType(machineType.id),
     onSuccess: (_result, machineType) => {
+      setConfirming(null);
       setNotice(`${machineType.name} removed from the machine types.`);
       refresh();
     },
     onError: (caught: unknown) => {
       // "…is used by 12 operations. Change those operations first."
+      setConfirming(null);
       setNotice(
         caught instanceof ApiError ? caught.message : 'The machine type could not be removed.'
       );
@@ -442,6 +448,18 @@ export function MachineTypes(): JSX.Element {
         </FormPanel>
       ) : null}
 
+      {confirming ? (
+        <ConfirmDelete
+          title={`Delete ${confirming.name} (${confirming.code})?`}
+          confirmLabel="Delete machine type"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirming)}
+          onCancel={() => setConfirming(null)}
+        >
+          This cannot be undone. Its thread positions and consumption ratios go with it.
+        </ConfirmDelete>
+      ) : null}
+
       <div className={`${listStyles.filterBar} ${listStyles.standalone}`}>
         <input
           className={listStyles.searchInput}
@@ -459,11 +477,11 @@ export function MachineTypes(): JSX.Element {
         {(machineTypes.data?.items ?? []).map((machineType) => {
           const usage = usageOf(machineType);
           const inUse = usage.operations > 0;
-          const deleteHint = inUse
-            ? `In use on ${usage.operations} operation(s)`
-            : master.can
-              ? undefined
-              : master.hint;
+          const deleteHint = !deleteGate.can
+            ? deleteGate.hint
+            : inUse
+              ? `In use on ${usage.operations} operation(s)`
+              : undefined;
 
           return (
             <div key={machineType.id} className={styles.card}>
@@ -498,11 +516,11 @@ export function MachineTypes(): JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className={`${styles.action} ${inUse || !master.can ? styles.actionLocked : ''}`}
-                    disabled={!master.can || inUse}
-                    aria-disabled={!master.can || inUse || undefined}
+                    className={`${styles.action} ${inUse || !deleteGate.can ? styles.actionLocked : ''}`}
+                    disabled={!deleteGate.can || inUse}
+                    aria-disabled={!deleteGate.can || inUse || undefined}
                     {...(deleteHint ? { title: deleteHint } : {})}
-                    onClick={() => remove.mutate(machineType)}
+                    onClick={() => setConfirming(machineType)}
                   >
                     Delete
                   </button>
@@ -580,7 +598,7 @@ export function MachineTypes(): JSX.Element {
 
       <FootNote>
         Changing a consumption ratio recalculates every operation on that machine type, on every
-        garment. A machine type cannot be deleted while an operation uses it.
+        garment. Only an admin can delete a machine type, and not while an operation uses it.
       </FootNote>
     </Screen>
   );

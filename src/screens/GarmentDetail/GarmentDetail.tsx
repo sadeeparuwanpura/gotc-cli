@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import {
   approveGarment,
   createOrder,
+  deleteGarment,
   duplicateGarment,
   fetchCalculation,
   fetchGarment,
@@ -16,15 +17,16 @@ import {
   WHOLE_SET
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
-import { usePermission } from '../../auth/usePermission';
+import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, Chips, tableStyles } from '../../components/DataTable';
 import { MachineToken } from '../../components/MachineToken';
 import { BlockedBanner, Notice } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { Card, CardBody, SectionHead } from '../../components/Screen';
 import { GarmentStatusPill } from '../../components/StatusPill';
-import { formatDate } from '../../lib/format';
+import { describeCascade, formatDate } from '../../lib/format';
 import { noticeState, useRouteNotice } from '../../lib/notice';
 import type { IncompleteOperationRef } from '../../api/types';
 import { MachineSetup } from './MachineSetup';
@@ -47,6 +49,8 @@ export function GarmentDetail(): JSX.Element {
   const operationsGate = usePermission('operations');
   const ordersGate = usePermission('orders');
   const approveGate = usePermission('approve');
+  const deleteGate = useDeleteGate();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const garment = useQuery({
     queryKey: queryKeys.garment(id),
@@ -132,6 +136,27 @@ export function GarmentDetail(): JSX.Element {
         return;
       }
       setError(caught instanceof ApiError ? caught.message : 'The cone order could not be created.');
+    }
+  });
+
+  /** CR-GOTC-02 R1 — Admin only; the style's operations and every order go with it. */
+  const remove = useMutation({
+    mutationFn: () => deleteGarment(id),
+    onSuccess: () => {
+      const styleNumber = garment.data?.styleNumber ?? 'The style';
+      queryClient.removeQueries({ queryKey: queryKeys.garment(id) });
+      queryClient.removeQueries({ queryKey: queryKeys.garmentCalculation(id) });
+      queryClient.removeQueries({ queryKey: queryKeys.operations(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
+      navigate('/garments', {
+        state: noticeState({ variant: 'success', message: `${styleNumber} deleted.` })
+      });
+    },
+    onError: (caught: unknown) => {
+      setConfirmingDelete(false);
+      setError(caught instanceof ApiError ? caught.message : 'The garment could not be deleted.');
     }
   });
 
@@ -230,6 +255,14 @@ export function GarmentDetail(): JSX.Element {
             >
               Duplicate garment
             </Button>
+            <Button
+              variant="quiet"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={!deleteGate.can || remove.isPending}
+              {...(deleteGate.can ? {} : { title: deleteGate.hint })}
+            >
+              Delete
+            </Button>
             <Button variant="outline" onClick={() => navigate(`/garments/${record.id}/breakdown`)}>
               Operation breakdown
             </Button>
@@ -258,6 +291,22 @@ export function GarmentDetail(): JSX.Element {
             }}
             onBreakdown={() => navigate(`/garments/${record.id}/breakdown`)}
           />
+        ) : null}
+
+        {confirmingDelete ? (
+          <ConfirmDelete
+            title={`Delete ${record.styleNumber} — ${record.name}?`}
+            confirmLabel="Delete style"
+            pending={remove.isPending}
+            onConfirm={() => remove.mutate()}
+            onCancel={() => setConfirmingDelete(false)}
+          >
+            This also deletes its {describeCascade(figures.operationCount, garmentOrders.length)}
+            {garmentOrders.length > 0
+              ? ` (${garmentOrders.map((entry) => entry.code).join(', ')}), whatever their status — ordered cones leave the thread stock register with them`
+              : ''}
+            . This cannot be undone.
+          </ConfirmDelete>
         ) : null}
 
         {routeNotice ? <Notice variant={routeNotice.variant}>{routeNotice.message}</Notice> : null}

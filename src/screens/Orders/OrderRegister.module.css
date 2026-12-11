@@ -117,3 +117,18 @@
     white-space: normal;
   }
 }
+
+/* CR-GOTC-02 R1 — the admin-only row delete. Same look as the library rows' text actions. */
+.rowDelete {
+  font-size: var(--text-body);
+  color: var(--accent);
+  padding: 0;
+}
+
+.rowDelete:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.rowDeleteLocked {
+  color: var(--ink-faint);
+}

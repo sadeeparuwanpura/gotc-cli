@@ -61,6 +61,31 @@
   color: var(--warn);
 }
 
+/* --- CR-GOTC-02 R3: the PLM sheet ------------------------------------------ */
+
+.plmColour {
+  max-width: 520px;
+}
+
+.colourInput {
+  max-width: 180px;
+  font-family: var(--font-mono);
+}
+
+.plmList {
+  margin: var(--gap-2) 0 0;
+  padding-left: var(--gap-6);
+  display: grid;
+  gap: 2px;
+}
+
+.skipped {
+  border: 1px solid var(--line);
+  background: var(--paper-alt);
+  padding: var(--card-pad-tight);
+  font-size: var(--text-body);
+}
+
 /* --- responsive -------------------------------------------------------- */
 
 @media (max-width: 700px) {

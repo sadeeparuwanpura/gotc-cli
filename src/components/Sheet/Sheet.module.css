@@ -145,6 +145,14 @@
   font-weight: var(--weight-bold);
 }
 
+/* CR-GOTC-02 R3 — a PLM section heading ("SLEEVE", "NECK") inside a sheet table. */
+.sectionRow td {
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.06em;
+  padding-top: var(--gap-3);
+  border-bottom: 1px solid #000000;
+}
+
 /* Footer pinned to the bottom of the page above a 1px black rule. */
 .footer {
   margin-top: auto;

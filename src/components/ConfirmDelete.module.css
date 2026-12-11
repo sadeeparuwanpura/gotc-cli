@@ -1,0 +1,28 @@
+/* CR-GOTC-02 R1 — the inline delete confirmation: a panel, not a modal, like the import panel. */
+.confirm {
+  border: 1px solid var(--danger);
+  background: var(--paper);
+  padding: var(--card-pad);
+  margin-top: var(--gap-5);
+  display: grid;
+  gap: var(--gap-3);
+}
+
+.title {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  color: var(--danger);
+}
+
+.body {
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  flex-wrap: wrap;
+}

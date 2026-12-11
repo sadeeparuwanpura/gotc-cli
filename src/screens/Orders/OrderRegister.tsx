@@ -1,9 +1,12 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchOrders } from '../../api/endpoints';
+import { ApiError } from '../../api/client';
+import { deleteOrder, fetchOrders } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
+import { useDeleteGate } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
+import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, EmptyRow, NameOverDate, SkeletonRows, tableStyles } from '../../components/DataTable';
 import { ErrorNotice, Notice } from '../../components/Notice';
 import { Num } from '../../components/Num';
@@ -12,10 +15,11 @@ import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
 import { OrderStatusPill, orderStatusColour } from '../../components/StatusPill';
 import { formatDate } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
-import { ORDER_STATUSES, type OrderStatus } from '../../api/types';
+import { ORDER_STATUSES, type OrderListItem, type OrderStatus } from '../../api/types';
+import { orderDeleteWarning } from './orderCopy';
 import styles from './OrderRegister.module.css';
 
-const COLUMNS = 9;
+const COLUMNS = 10;
 type Filter = 'All' | OrderStatus;
 const FILTERS: Filter[] = ['All', ...ORDER_STATUSES];
 
@@ -26,6 +30,32 @@ export function OrderRegister(): JSX.Element {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState<number>(DEFAULT_PAGE_SIZE);
+  const queryClient = useQueryClient();
+  const deleteGate = useDeleteGate();
+
+  /** CR-GOTC-02 R1 — the order waiting on the delete confirmation, and the outcome. */
+  const [confirming, setConfirming] = useState<OrderListItem | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<{ variant: 'success' | 'warning'; message: string } | null>(
+    null
+  );
+
+  const remove = useMutation({
+    mutationFn: (order: OrderListItem) => deleteOrder(order.id),
+    onSuccess: (_result, order) => {
+      setConfirming(null);
+      setDeleteNotice({ variant: 'success', message: `${order.code} deleted.` });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
+    },
+    onError: (caught: unknown) => {
+      setConfirming(null);
+      setDeleteNotice({
+        variant: 'warning',
+        message: caught instanceof ApiError ? caught.message : 'The order could not be deleted.'
+      });
+    }
+  });
 
   const orders = useQuery({
     queryKey: queryKeys.orders(filter, search, page),
@@ -65,6 +95,18 @@ export function OrderRegister(): JSX.Element {
       />
 
       {notice ? <Notice variant={notice.variant}>{notice.message}</Notice> : null}
+      {deleteNotice ? <Notice variant={deleteNotice.variant}>{deleteNotice.message}</Notice> : null}
+      {confirming ? (
+        <ConfirmDelete
+          title={`Delete ${confirming.code} — ${confirming.styleNumber}, ${confirming.status.toLowerCase()}?`}
+          confirmLabel="Delete order"
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(confirming)}
+          onCancel={() => setConfirming(null)}
+        >
+          {orderDeleteWarning(confirming.status)}
+        </ConfirmDelete>
+      ) : null}
       <ErrorNotice error={orders.error} />
 
       <div className={styles.filterBar}>
@@ -122,6 +164,7 @@ export function OrderRegister(): JSX.Element {
             <th>Created by</th>
             <th>Status</th>
             <th>Approved by</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -162,6 +205,24 @@ export function OrderRegister(): JSX.Element {
                   }
                 />
               </td>
+              <td className={tableStyles.right}>
+                <button
+                  type="button"
+                  className={`${styles.rowDelete} ${deleteGate.can ? '' : styles.rowDeleteLocked}`}
+                  disabled={!deleteGate.can}
+                  aria-disabled={!deleteGate.can || undefined}
+                  aria-label={`Delete ${order.code}`}
+                  {...(deleteGate.can ? {} : { title: deleteGate.hint })}
+                  onClick={(event) => {
+                    // The row opens the order; this button must not.
+                    event.stopPropagation();
+                    setDeleteNotice(null);
+                    setConfirming(order);
+                  }}
+                >
+                  Delete
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -180,7 +241,8 @@ export function OrderRegister(): JSX.Element {
       />
 
       <FootNote>
-        Select an order to see every operation, thread position and the purchase summary.
+        Select an order to see every operation, thread position and the purchase summary. Only an
+        admin can delete an order.
       </FootNote>
     </Screen>
   );

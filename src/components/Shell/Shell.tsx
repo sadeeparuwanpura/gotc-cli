@@ -8,6 +8,7 @@ import {
   fetchMachineTypes,
   fetchOrders,
   fetchThreads,
+  fetchThreadStock,
   fetchUsers
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
@@ -66,6 +67,10 @@ export function Shell(): JSX.Element {
     queryKey: queryKeys.threads(1, '', 1),
     queryFn: ({ signal }) => fetchThreads({ page: 1, limit: 1 }, signal)
   });
+  const threadStock = useQuery({
+    queryKey: queryKeys.threadStock(1, '', 1),
+    queryFn: ({ signal }) => fetchThreadStock({ page: 1, limit: 1 }, signal)
+  });
   const machineTypes = useQuery({
     queryKey: queryKeys.machineTypes(1, '', 1),
     queryFn: ({ signal }) => fetchMachineTypes({ page: 1, limit: 1 }, signal)
@@ -94,6 +99,12 @@ export function Shell(): JSX.Element {
           path: '/orders',
           count: orders.data?.total ?? null,
           matches: ['/orders']
+        },
+        {
+          label: 'Thread stock',
+          path: '/thread-stock',
+          count: threadStock.data?.total ?? null,
+          matches: ['/thread-stock']
         }
       ]
     },

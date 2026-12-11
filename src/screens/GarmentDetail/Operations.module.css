@@ -539,6 +539,43 @@
   color: var(--ink);
 }
 
+/* --- CR-GOTC-02 R3: PLM sections and spec ---------------------------------- */
+
+/* A PLM section heading ("SLEEVE", "NECK") above its first operation. */
+.sectionRow > td {
+  background: var(--paper-alt);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  padding: var(--gap-2) var(--cell-x-edge);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.plmSpec {
+  margin: 0 0 var(--gap-5);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px var(--gap-4);
+  font-size: var(--text-dense);
+}
+
+.plmSpec dt {
+  color: var(--ink-soft);
+}
+
+.plmSpec dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.critical {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
+
 /* --- responsive -------------------------------------------------------- */
 
 @media (max-width: 1280px) {
