@@ -361,6 +361,16 @@ export interface RemainingInput {
 export const completeOrder = (id: string, input: RemainingInput): Promise<OrderDTO> =>
   api.post<OrderDTO>(`/orders/${id}/complete`, input);
 
+/**
+ * One order line counted from the thread stock screen — as cones used or cones left, exactly
+ * one of the two. The server works out the other, and completes the order once every line on
+ * it is counted.
+ */
+export const countOrderLine = (
+  orderId: string,
+  input: { threadId: string; colour: string } & ({ usedCones: number } | { remainingCones: number })
+): Promise<OrderDTO> => api.patch<OrderDTO>(`/orders/${orderId}/line-count`, input);
+
 /** Corrects the count on an order that is already completed. */
 export const updateRemaining = (id: string, input: RemainingInput): Promise<OrderDTO> =>
   api.patch<OrderDTO>(`/orders/${id}/remaining`, input);

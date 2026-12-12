@@ -92,6 +92,33 @@
   text-decoration: underline;
 }
 
+/* The inline count — cones used or cones left, one order line at a time. */
+.countInput {
+  width: 84px;
+  text-align: right;
+  font-family: var(--font-mono);
+  padding: 3px var(--gap-2);
+}
+
+.countActions {
+  display: inline-flex;
+  gap: var(--gap-2);
+}
+
+.countError {
+  border: 1px solid var(--warn);
+  background: var(--warn-bg);
+  padding: var(--gap-2) var(--gap-4);
+  margin-bottom: var(--gap-3);
+  font-size: var(--text-dense);
+}
+
+.toggle:disabled {
+  color: var(--ink-faint);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
 /* --- responsive -------------------------------------------------------- */
 
 @media (max-width: 900px) {

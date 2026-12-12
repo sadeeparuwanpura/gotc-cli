@@ -1,11 +1,14 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchThreadStock } from '../../api/endpoints';
+import { countOrderLine, fetchThreadStock } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
+import type { ThreadStockOrderRef, ThreadStockRow } from '../../api/types';
+import { usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { DataTable, EmptyRow, SkeletonRows, tableStyles } from '../../components/DataTable';
-import { ErrorNotice } from '../../components/Notice';
+import { fieldStyles } from '../../components/Field';
+import { ErrorNotice, Notice } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { DEFAULT_PAGE_SIZE, Pagination } from '../../components/Pagination';
 import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
@@ -21,17 +24,78 @@ function conesDecimals(value: number): number {
   return Number.isInteger(value) ? 0 : 2;
 }
 
+/** One order line being counted: whichever of the two figures was typed last is the one sent. */
+interface CountDraft {
+  id: string;
+  used: string;
+  left: string;
+  edited: 'used' | 'left';
+}
+
+function countId(row: ThreadStockRow, ref: ThreadStockOrderRef): string {
+  return `${row.key}::${ref.orderId}`;
+}
+
 /**
  * CR-GOTC-02 R2 — every thread the factory has bought on a cone order, and what was left on
- * the shelf when each run's production closed. Read only: it is derived from the order
- * snapshots, and the counts are entered on the order itself ("Production complete").
+ * the shelf when each run's production closed. The register itself is derived from the order
+ * snapshots; the counts are entered here, one order line at a time, as cones used or cones
+ * left — or for a whole order at once with "Production complete" on the order.
  */
 export function ThreadStock(): JSX.Element {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const ordersGate = usePermission('orders');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState<number>(DEFAULT_PAGE_SIZE);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [counting, setCounting] = useState<CountDraft | null>(null);
+  const [countError, setCountError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const count = useMutation({
+    mutationFn: (input: { row: ThreadStockRow; ref: ThreadStockOrderRef; draft: CountDraft }) => {
+      const text = (input.draft.edited === 'used' ? input.draft.used : input.draft.left).trim();
+      const value = Number(text);
+      if (text === '' || !Number.isFinite(value) || value < 0) {
+        throw new Error('Enter the cones used or the cones left — a number of 0 or more.');
+      }
+      const line = { threadId: input.row.threadId, colour: input.row.colour };
+      return countOrderLine(
+        input.ref.orderId,
+        input.draft.edited === 'used' ? { ...line, usedCones: value } : { ...line, remainingCones: value }
+      );
+    },
+    onSuccess: (order, input) => {
+      setCounting(null);
+      setCountError('');
+      setNotice(
+        `${order.code} · ${input.row.ticket} ${input.row.brand} ${input.row.colour} counted.` +
+          (input.ref.status === 'Ordered' && order.status === 'Completed'
+            ? ` Every thread on ${order.code} is now counted, so the order is Completed.`
+            : '')
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allThreadStock });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.order(order.id) });
+    },
+    onError: (caught: unknown) => {
+      // An ApiError carries the server's copy; a plain Error is the number check above.
+      setCountError(caught instanceof Error ? caught.message : 'The count could not be saved.');
+    }
+  });
+
+  function startCount(row: ThreadStockRow, ref: ThreadStockOrderRef): void {
+    setCountError('');
+    setNotice('');
+    setCounting({
+      id: countId(row, ref),
+      used: ref.usedCones === null || ref.usedCones === undefined ? '' : String(ref.usedCones),
+      left: ref.remainingCones === null ? '' : String(ref.remainingCones),
+      edited: 'left'
+    });
+  }
 
   const stock = useQuery({
     queryKey: queryKeys.threadStock(page, search, limit),
@@ -64,6 +128,7 @@ export function ThreadStock(): JSX.Element {
       />
 
       <ErrorNotice error={stock.error} />
+      {notice ? <Notice variant="success">{notice}</Notice> : null}
 
       <div className={styles.stats}>
         <div className={styles.stat}>
@@ -181,13 +246,18 @@ export function ThreadStock(): JSX.Element {
                       aria-expanded={open}
                       onClick={() => toggle(row.key)}
                     >
-                      {open ? '▲ orders' : '▼ orders'}
+                      {open ? '▲ close' : row.conesInProduction > 0 ? '▼ count used / left' : '▼ orders'}
                     </button>
                   </td>
                 </tr>
                 {open ? (
                   <tr className={styles.historyRow}>
                     <td colSpan={COLUMNS}>
+                      {countError && counting?.id.startsWith(`${row.key}::`) ? (
+                        <div className={styles.countError} role="alert">
+                          {countError}
+                        </div>
+                      ) : null}
                       <table className={styles.history}>
                         <thead>
                           <tr>
@@ -196,43 +266,122 @@ export function ThreadStock(): JSX.Element {
                             <th>Status</th>
                             <th>Ordered</th>
                             <th className={styles.right}>Cones</th>
+                            <th className={styles.right}>Used</th>
                             <th className={styles.right}>Left at end</th>
                             <th>Completed</th>
+                            <th />
                           </tr>
                         </thead>
                         <tbody>
-                          {row.orders.map((ref) => (
-                            <tr key={`${ref.orderId}-${row.key}`}>
-                              <td>
-                                <button
-                                  type="button"
-                                  className={styles.orderLink}
-                                  onClick={() => navigate(`/orders/${ref.orderId}`)}
-                                >
-                                  {ref.code}
-                                </button>
-                              </td>
-                              <td>
-                                <span className="mono">{ref.styleNumber}</span>{' '}
-                                <span className={tableStyles.soft}>· {ref.garmentName}</span>
-                              </td>
-                              <td>
-                                <OrderStatusPill status={ref.status} />
-                              </td>
-                              <td className="mono">{formatDate(ref.orderedAt)}</td>
-                              <td className={`${styles.right} mono`}>
-                                <Num value={ref.cones} />
-                              </td>
-                              <td className={`${styles.right} mono`}>
-                                {ref.remainingCones === null ? (
-                                  <span className={tableStyles.faint}>in production</span>
+                          {row.orders.map((ref) => {
+                            const editing = counting?.id === countId(row, ref) ? counting : null;
+                            return (
+                              <tr key={`${ref.orderId}-${row.key}`}>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className={styles.orderLink}
+                                    onClick={() => navigate(`/orders/${ref.orderId}`)}
+                                  >
+                                    {ref.code}
+                                  </button>
+                                </td>
+                                <td>
+                                  <span className="mono">{ref.styleNumber}</span>{' '}
+                                  <span className={tableStyles.soft}>· {ref.garmentName}</span>
+                                </td>
+                                <td>
+                                  <OrderStatusPill status={ref.status} />
+                                </td>
+                                <td className="mono">{formatDate(ref.orderedAt)}</td>
+                                <td className={`${styles.right} mono`}>
+                                  <Num value={ref.cones} />
+                                </td>
+                                {editing ? (
+                                  <>
+                                    <td className={styles.right}>
+                                      <input
+                                        className={`${fieldStyles.input} ${styles.countInput}`}
+                                        inputMode="decimal"
+                                        placeholder="used"
+                                        aria-label={`Cones used on ${ref.code}`}
+                                        value={editing.used}
+                                        onChange={(event) =>
+                                          setCounting({ ...editing, used: event.target.value, left: '', edited: 'used' })
+                                        }
+                                        onKeyDown={(event) => {
+                                          if (event.key === 'Enter') count.mutate({ row, ref, draft: editing });
+                                          if (event.key === 'Escape') setCounting(null);
+                                        }}
+                                      />
+                                    </td>
+                                    <td className={styles.right}>
+                                      <input
+                                        autoFocus
+                                        className={`${fieldStyles.input} ${styles.countInput}`}
+                                        inputMode="decimal"
+                                        placeholder="left"
+                                        aria-label={`Cones left at the end on ${ref.code}`}
+                                        value={editing.left}
+                                        onChange={(event) =>
+                                          setCounting({ ...editing, left: event.target.value, used: '', edited: 'left' })
+                                        }
+                                        onKeyDown={(event) => {
+                                          if (event.key === 'Enter') count.mutate({ row, ref, draft: editing });
+                                          if (event.key === 'Escape') setCounting(null);
+                                        }}
+                                      />
+                                    </td>
+                                  </>
                                 ) : (
-                                  <Num value={ref.remainingCones} decimals={conesDecimals(ref.remainingCones)} />
+                                  <>
+                                    <td className={`${styles.right} mono`}>
+                                      {ref.usedCones === null || ref.usedCones === undefined ? (
+                                        '—'
+                                      ) : (
+                                        <Num value={ref.usedCones} decimals={conesDecimals(ref.usedCones)} />
+                                      )}
+                                    </td>
+                                    <td className={`${styles.right} mono`}>
+                                      {ref.remainingCones === null ? (
+                                        <span className={tableStyles.faint}>in production</span>
+                                      ) : (
+                                        <Num value={ref.remainingCones} decimals={conesDecimals(ref.remainingCones)} />
+                                      )}
+                                    </td>
+                                  </>
                                 )}
-                              </td>
-                              <td className="mono">{ref.completedAt ? formatDate(ref.completedAt) : '—'}</td>
-                            </tr>
-                          ))}
+                                <td className="mono">{ref.completedAt ? formatDate(ref.completedAt) : '—'}</td>
+                                <td className={styles.right}>
+                                  {editing ? (
+                                    <span className={styles.countActions}>
+                                      <Button
+                                        variant="ink"
+                                        onClick={() => count.mutate({ row, ref, draft: editing })}
+                                        disabled={count.isPending}
+                                      >
+                                        Save
+                                      </Button>
+                                      <Button onClick={() => setCounting(null)} disabled={count.isPending}>
+                                        Cancel
+                                      </Button>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className={styles.toggle}
+                                      disabled={!ordersGate.can}
+                                      aria-disabled={!ordersGate.can || undefined}
+                                      {...(ordersGate.can ? {} : { title: ordersGate.hint })}
+                                      onClick={() => startCount(row, ref)}
+                                    >
+                                      {ref.remainingCones === null ? 'Count' : 'Edit count'}
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </td>
@@ -258,9 +407,9 @@ export function ThreadStock(): JSX.Element {
 
       <FootNote>
         An order joins this register when it is marked as ordered. When its production closes,
-        open the order and choose Production complete to count the cones left — those become
-        Available at end. Metres available counts each left-over cone as full, so it is an upper
-        bound.
+        open a thread's orders and choose Count: enter the cones used or the cones left (the other
+        follows from what was ordered). Once every thread on an order is counted, the order is
+        Completed. Metres available counts each left-over cone as full, so it is an upper bound.
       </FootNote>
     </Screen>
   );

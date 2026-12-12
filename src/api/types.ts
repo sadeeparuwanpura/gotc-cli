@@ -618,8 +618,10 @@ export interface ThreadStockOrderRef {
   status: OrderStatus;
   orderedAt: string;
   cones: number;
-  /** Null while production is still running. */
+  /** Null while this line is still in production — not counted yet. */
   remainingCones: number | null;
+  /** cones − remainingCones, from the server. Null with it; absent on an older server. */
+  usedCones?: number | null;
   completedAt: string | null;
 }
 

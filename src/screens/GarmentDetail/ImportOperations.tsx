@@ -22,7 +22,13 @@ import type {
   PlmRowInput
 } from '../../api/types';
 import { plural } from '../../lib/format';
-import { cellToString, parseDelimited, readPlmSheet, type SheetRow } from './plmSheet';
+import {
+  UnreadableFileError,
+  cellToString,
+  readPlmSheet,
+  readWorkbook,
+  type SheetRow
+} from './plmSheet';
 import styles from './ImportOperations.module.css';
 
 const POSITION_COLUMNS: ReadonlyArray<{
@@ -129,14 +135,8 @@ type ParsedSheet =
   | { format: 'plm'; rows: PlmRowInput[] };
 
 async function readImportFile(file: File): Promise<ParsedSheet | null> {
-  if (/\.(csv|tsv|txt)$/i.test(file.name)) {
-    const rows = readPlmSheet(parseDelimited(await file.text()));
-    return rows ? { format: 'plm', rows } : null;
-  }
-
-  // Loaded on demand so the main bundle never carries a spreadsheet parser.
-  const { default: readXlsxFile } = await import('read-excel-file/browser');
-  const sheets = await readXlsxFile(file);
+  // By content, not by name: a PLM's "Excel export" is often HTML or XML inside (plmSheet.ts).
+  const sheets = await readWorkbook(file);
 
   const template = sheets.find((entry) => entry.sheet === 'Operations' && isTemplateSheet(entry.data));
   if (template) return { format: 'template', rows: parseOperationsSheet(template.data) };
@@ -327,8 +327,12 @@ export function ImportOperations({
         return;
       }
       check.mutate({ sheet, checkMode: mode, colour: colourCode });
-    } catch {
-      setFileError('That file could not be read. Upload the .xlsx template from GOTC, or a PLM export.');
+    } catch (caught) {
+      setFileError(
+        caught instanceof UnreadableFileError
+          ? caught.message
+          : 'That file could not be read. Upload the .xlsx template from GOTC, or the PLM export as .xlsx or CSV.'
+      );
     } finally {
       setReading(false);
     }
@@ -409,7 +413,7 @@ export function ImportOperations({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.csv,.tsv,.txt"
+            accept=".xlsx,.xls,.csv,.tsv,.txt,.xml,.htm,.html"
             className="srOnly"
             aria-label="Upload filled sheet"
             disabled={!gate.can || busy}
@@ -421,7 +425,8 @@ export function ImportOperations({
             }}
           />
           <span className={fieldStyles.hint}>
-            .xlsx, .csv or .tsv — the GOTC template or a PLM breakdown, up to 300 operations.
+            The GOTC template, or the PLM breakdown as exported (.xlsx, Excel-export .xls, .csv),
+            up to 300 operations.
           </span>
           {fileName ? (
             <span className={`${styles.fileName} mono`}>

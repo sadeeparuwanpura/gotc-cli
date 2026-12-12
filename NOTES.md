@@ -279,5 +279,12 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-02. On this sid
 - **One upload control, two layouts.** `ImportOperations` recognises the GOTC template by its
   `Operations` sheet and otherwise searches every sheet (first 30 rows) for a PLM header row —
   `plmSheet.ts`. `.csv` / `.tsv` exports are read too, including quoted multi-line comments.
+- **Files are read by what they are, not what they are called** (`readWorkbook`). A PLM's
+  "Excel export" is often an HTML table or an Excel 2003 XML file with an .xls/.xlsx name;
+  both are read from their markup. A real .xlsx is read in a web worker, then on the main
+  thread if the worker cannot start. A binary Excel 97–2003 .xls cannot be read in a browser
+  at all, so it gets a "Save As .xlsx" message instead of "could not be read".
+- **Thread stock counts inline.** Each order line under a thread has Count / Edit count:
+  enter cones used *or* cones left, and the server works out the other.
 - **Thread stock** is its own screen under Planning, with a printable data sheet at
   `/thread-stock/print`. Any order mutation invalidates it, since it is derived from orders.
