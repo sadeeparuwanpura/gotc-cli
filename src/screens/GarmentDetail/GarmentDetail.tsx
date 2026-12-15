@@ -22,13 +22,12 @@ import { Button } from '../../components/Button';
 import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, Chips, tableStyles } from '../../components/DataTable';
 import { MachineToken } from '../../components/MachineToken';
-import { BlockedBanner, Notice } from '../../components/Notice';
+import { Notice } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { Card, CardBody, SectionHead } from '../../components/Screen';
 import { GarmentStatusPill } from '../../components/StatusPill';
-import { describeCascade, formatDate } from '../../lib/format';
+import { describeCascade, formatDate, plural } from '../../lib/format';
 import { noticeState, useRouteNotice } from '../../lib/notice';
-import type { IncompleteOperationRef } from '../../api/types';
 import { MachineSetup } from './MachineSetup';
 import { OperationsSection } from './OperationsSection';
 import { ThreadRequirement } from './ThreadRequirement';
@@ -42,7 +41,6 @@ export function GarmentDetail(): JSX.Element {
   const routeNotice = useRouteNotice();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<IncompleteOperationRef[] | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const infoGate = usePermission('info');
@@ -117,27 +115,37 @@ export function GarmentDetail(): JSX.Element {
       setError(caught instanceof ApiError ? caught.message : 'The garment could not be duplicated.')
   });
 
+  /**
+   * CR-GOTC-03 R2 — built from the data entered so far. Only "nothing to order yet" is refused,
+   * and that arrives as an ordinary message.
+   */
   const order = useMutation({
     mutationFn: () => createOrder({ garmentId: id }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
       void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
+      const left = created.incompleteOperationCount ?? 0;
       navigate(`/orders/${created.id}`, {
         state: noticeState({
           variant: 'success',
-          message: `${created.code} created for ${created.styleNumber} — ${created.totalCones} cones.`
+          message:
+            `${created.code} created for ${created.styleNumber} — ${created.totalCones} cones.` +
+            (left > 0
+              ? ` Built from the data entered so far: ${plural(left, 'operation')} not complete yet ${left === 1 ? 'is' : 'are'} listed on the order.`
+              : '')
         })
       });
     },
     onError: (caught: unknown) => {
-      if (caught instanceof ApiError && caught.code === 'INCOMPLETE_OPERATIONS') {
-        const list = caught.details?.operations;
-        setBlocked(Array.isArray(list) ? (list as IncompleteOperationRef[]) : []);
-        return;
-      }
       setError(caught instanceof ApiError ? caught.message : 'The cone order could not be created.');
     }
   });
+
+  /** Opens an operation's thread panel and brings the operations table into view. */
+  function jumpToOperation(operationId: string): void {
+    setExpandedIds(new Set(expandedIds).add(operationId));
+    document.getElementById('operations')?.scrollIntoView({ block: 'start' });
+  }
 
   /** CR-GOTC-02 R1 — Admin only; the style's operations and every order go with it. */
   const remove = useMutation({
@@ -269,7 +277,7 @@ export function GarmentDetail(): JSX.Element {
             <Button
               variant="ink"
               onClick={() => {
-                setBlocked(null);
+                setError(null);
                 order.mutate();
               }}
               disabled={order.isPending || !ordersGate.can}
@@ -282,17 +290,6 @@ export function GarmentDetail(): JSX.Element {
       </div>
 
       <div className={styles.body}>
-        {blocked ? (
-          <BlockedBanner
-            operations={blocked}
-            onJump={(operationId) => {
-              setExpandedIds(new Set(expandedIds).add(operationId));
-              document.getElementById('operations')?.scrollIntoView({ block: 'start' });
-            }}
-            onBreakdown={() => navigate(`/garments/${record.id}/breakdown`)}
-          />
-        ) : null}
-
         {confirmingDelete ? (
           <ConfirmDelete
             title={`Delete ${record.styleNumber} — ${record.name}?`}
@@ -494,6 +491,7 @@ export function GarmentDetail(): JSX.Element {
               calculation={figures}
               infoGate={infoGate}
               onError={setError}
+              onJumpToOperation={jumpToOperation}
             />
           </div>
         </div>

@@ -4,8 +4,10 @@ import { ApiError } from '../../api/client';
 import {
   createThread,
   deleteThread,
+  fetchTexCounts,
   fetchThreads,
   updateThread,
+  WHOLE_SET,
   type ThreadInput
 } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
@@ -22,7 +24,7 @@ import type { ThreadDTO } from '../../api/types';
 import listStyles from '../../components/ListFilter.module.css';
 import styles from './ThreadLibrary.module.css';
 
-const COLUMNS = 7;
+const COLUMNS = 8;
 
 /** Ticket is inverse weight — a higher ticket is a finer thread. */
 const TICKET_MIN = 8;
@@ -36,6 +38,8 @@ interface Draft {
   composition: string;
   coneYieldText: string;
   unitPriceText: string;
+  /** CR-GOTC-03 R1 — a Tex count id from the Tex counts tab; `''` = not set. */
+  texCountId: string;
 }
 
 const BLANK: Draft = {
@@ -43,7 +47,8 @@ const BLANK: Draft = {
   ticketText: '',
   composition: '',
   coneYieldText: '5000',
-  unitPriceText: ''
+  unitPriceText: '',
+  texCountId: ''
 };
 
 function toDraft(thread: ThreadDTO): Draft {
@@ -52,7 +57,8 @@ function toDraft(thread: ThreadDTO): Draft {
     ticketText: String(thread.ticket),
     composition: thread.composition,
     coneYieldText: String(thread.coneYieldM),
-    unitPriceText: thread.unitPrice === 0 ? '' : String(thread.unitPrice)
+    unitPriceText: thread.unitPrice === 0 ? '' : String(thread.unitPrice),
+    texCountId: thread.texCountId ?? ''
   };
 }
 
@@ -76,15 +82,22 @@ export function ThreadLibrary(): JSX.Element {
     queryFn: ({ signal }) => fetchThreads({ page, limit, q: search }, signal),
     placeholderData: keepPreviousData
   });
+  // CR-GOTC-03 R1 — the Tex select offers the whole list, so it asks for the whole set.
+  const texCounts = useQuery({
+    queryKey: queryKeys.texCounts(1, '', 200),
+    queryFn: ({ signal }) => fetchTexCounts(WHOLE_SET, signal)
+  });
 
   /**
    * A thread's cone yield feeds every cone count that uses it, so editing one can change a
-   * number on any garment — invalidate the calculations too.
+   * number on any garment — invalidate the calculations too. Its Tex count moves the "Used on"
+   * column of the Tex counts tab.
    */
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
     void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
     void queryClient.invalidateQueries({ queryKey: queryKeys.allCalculations });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.allTexCounts });
   }
 
   function closeForm(): void {
@@ -168,10 +181,13 @@ export function ThreadLibrary(): JSX.Element {
         ticket,
         composition: draft.composition.trim(),
         coneYieldM,
-        unitPrice
+        unitPrice,
+        texCountId: draft.texCountId === '' ? null : draft.texCountId
       }
     });
   }
+
+  const texOptions = texCounts.data?.items ?? [];
 
   const rows = threads.data?.items ?? [];
   const total = threads.data?.total ?? 0;
@@ -229,6 +245,26 @@ export function ThreadLibrary(): JSX.Element {
                 value={draft.ticketText}
                 onChange={(event) => setDraft({ ...draft, ticketText: event.target.value })}
               />
+            </Field>
+            <Field
+              label="Tex count"
+              htmlFor="thread-tex"
+              hint={texOptions.length === 0 ? 'Add sizes on the Tex counts tab' : 'Optional'}
+            >
+              <select
+                id="thread-tex"
+                className={`${fieldStyles.select} ${fieldStyles.mono}`}
+                value={draft.texCountId}
+                onChange={(event) => setDraft({ ...draft, texCountId: event.target.value })}
+              >
+                <option value="">— not set —</option>
+                {texOptions.map((texCount) => (
+                  <option key={texCount.id} value={texCount.id}>
+                    Tex {texCount.tex}
+                    {texCount.description ? ` · ${texCount.description}` : ''}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="Composition" htmlFor="thread-composition">
               <input
@@ -292,6 +328,7 @@ export function ThreadLibrary(): JSX.Element {
           <tr>
             <th>Brand</th>
             <th className={tableStyles.right}>Ticket</th>
+            <th className={tableStyles.right}>Tex</th>
             <th>Composition</th>
             <th className={tableStyles.right}>Cone yield m</th>
             <th className={tableStyles.right}>Unit price</th>
@@ -326,6 +363,13 @@ export function ThreadLibrary(): JSX.Element {
                   className={`${tableStyles.right} ${tableStyles.mono} ${tableStyles.strong}`}
                 >
                   <Num value={thread.ticket} />
+                </td>
+                <td data-label="Tex" className={`${tableStyles.right} ${tableStyles.mono}`}>
+                  {thread.tex === null || thread.tex === undefined ? (
+                    <span className={tableStyles.soft}>—</span>
+                  ) : (
+                    <Num value={thread.tex} />
+                  )}
                 </td>
                 <td data-label="Composition">{thread.composition}</td>
                 <td data-label="Cone yield m" className={`${tableStyles.right} ${tableStyles.mono}`}>

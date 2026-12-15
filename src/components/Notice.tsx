@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/client';
+import type { IncompleteOperationRef } from '../api/types';
+import { describeMissing } from '../lib/format';
 import styles from './Notice.module.css';
 
 interface NoticeProps {
@@ -29,51 +31,42 @@ export function ErrorNotice({ error }: { error: unknown }): JSX.Element | null {
   );
 }
 
-export interface BlockedOperation {
-  id: string;
-  sequence: number;
-  name: string;
-}
-
-interface BlockedBannerProps {
-  operations: BlockedOperation[];
+interface PartialDataNoteProps {
+  operations: IncompleteOperationRef[];
   onJump: (operationId: string) => void;
-  onBreakdown: () => void;
 }
 
 /**
- * Shown only after a blocked attempt to create an order. Each link expands that
- * operation's thread panel.
+ * CR-GOTC-03 R2 — replaces the old BLOCKED banner. A cone order no longer waits for every
+ * operation to be complete; this says the figures below are built from the data entered so
+ * far, and names what is still missing. Each link expands that operation's thread panel.
  */
-export function BlockedBanner({
-  operations,
-  onJump,
-  onBreakdown
-}: BlockedBannerProps): JSX.Element {
+export function PartialDataNote({ operations, onJump }: PartialDataNoteProps): JSX.Element {
   return (
-    <div className={`${styles.notice} ${styles.blocked}`} role="alert">
-      <span className={styles.tag}>BLOCKED</span>
+    <div className={`${styles.notice} ${styles.blocked}`} role="status">
+      <span className={styles.tag}>PARTIAL</span>
       <div className={styles.blockedBody}>
         <div>
-          A cone order needs a thread at every position.{' '}
-          <span className={styles.count}>{operations.length}</span> operation(s) have unassigned
-          positions:{' '}
-          {operations.map((operation, index) => (
-            <span key={operation.id}>
-              <button type="button" className={styles.link} onClick={() => onJump(operation.id)}>
-                <span className="mono">{String(operation.sequence).padStart(2, '0')}</span>{' '}
-                {operation.name}
-              </button>
-              {index < operations.length - 1 ? <span className={styles.separator}>, </span> : null}
-            </span>
-          ))}
+          Built from the data entered so far.{' '}
+          <span className={styles.count}>{operations.length}</span>{' '}
+          {operations.length === 1 ? 'operation is' : 'operations are'} not complete yet:{' '}
+          {operations.map((operation, index) => {
+            const missing = describeMissing(operation.completeness);
+            return (
+              <span key={operation.id}>
+                <button type="button" className={styles.link} onClick={() => onJump(operation.id)}>
+                  <span className="mono">{String(operation.sequence).padStart(2, '0')}</span>{' '}
+                  {operation.name}
+                </button>
+                {missing ? <span className={styles.separator}> ({missing})</span> : null}
+                {index < operations.length - 1 ? <span className={styles.separator}>, </span> : null}
+              </span>
+            );
+          })}
         </div>
         <div className={styles.aside}>
-          The operation breakdown sheet does not need thread data —{' '}
-          <button type="button" className={styles.link} onClick={onBreakdown}>
-            generate that instead
-          </button>
-          .
+          A cone order can still be created now. It lists only the threads already assigned, and
+          names these operations so it is not mistaken for the whole style.
         </div>
       </div>
     </div>

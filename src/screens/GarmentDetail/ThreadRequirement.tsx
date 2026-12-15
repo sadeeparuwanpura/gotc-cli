@@ -5,6 +5,7 @@ import { updateGarment, updateThread } from '../../api/endpoints';
 import { queryKeys } from '../../api/queryKeys';
 import { usePermission, type PermissionGate } from '../../auth/usePermission';
 import { CommitNumberInput } from '../../components/Field';
+import { PartialDataNote } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { SectionHead } from '../../components/Screen';
 import { coneWorking, zeroPad } from '../../lib/format';
@@ -17,13 +18,16 @@ interface ThreadRequirementProps {
   calculation: CalculationDTO;
   infoGate: PermissionGate;
   onError: (message: string) => void;
+  /** CR-GOTC-03 R2 — opens an incomplete operation from the partial-data note. */
+  onJumpToOperation: (operationId: string) => void;
 }
 
 export function ThreadRequirement({
   garment,
   calculation,
   infoGate,
-  onError
+  onError,
+  onJumpToOperation
 }: ThreadRequirementProps): JSX.Element {
   const queryClient = useQueryClient();
   const master = usePermission('master');
@@ -124,6 +128,11 @@ export function ThreadRequirement({
         <span className={styles.assumptionNote}>Cone yield is per thread, in the table below.</span>
       </div>
 
+      {/* CR-GOTC-03 R2 — the list below is the cone order as it stands; say when it is partial. */}
+      {calculation.canCreateOrder && calculation.incompleteOperations.length > 0 ? (
+        <PartialDataNote operations={calculation.incompleteOperations} onJump={onJumpToOperation} />
+      ) : null}
+
       <div className="scrollX">
         <table className={styles.table}>
         <thead>
@@ -159,6 +168,9 @@ export function ThreadRequirement({
                     </button>
                     <span className={styles.brand}>{thread.brand}</span>
                     <span className={styles.threadMeta}>{thread.composition}</span>
+                    {thread.tex === null || thread.tex === undefined ? null : (
+                      <span className={`${styles.threadMeta} mono`}>· Tex {thread.tex}</span>
+                    )}
                     {thread.colour ? (
                       <span className={styles.threadMeta}>· {thread.colour}</span>
                     ) : (

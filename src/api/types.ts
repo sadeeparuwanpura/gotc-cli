@@ -164,11 +164,28 @@ export interface ThreadDTO {
   composition: string;
   coneYieldM: number;
   unitPrice: number;
+  /** CR-GOTC-03 R1 — the Tex count this thread points at, or null when none is set. */
+  texCountId: string | null;
+  /** That Tex count's size. Null with `texCountId`. */
+  tex: number | null;
   active: boolean;
   usage: ThreadUsage;
 }
 
 export type ThreadListResponse = Paginated<ThreadDTO>;
+
+// --- Tex counts (CR-GOTC-03 R1) ---------------------------------------------
+
+export interface TexCountDTO {
+  id: string;
+  /** Direct weight — grams per 1,000 m, so a higher Tex is a heavier thread. */
+  tex: number;
+  description: string;
+  /** `<ticket> <brand>` of every thread set to this Tex count. */
+  usedOn: string[];
+}
+
+export type TexCountListResponse = Paginated<TexCountDTO>;
 
 // --- machine types ----------------------------------------------------------
 
@@ -304,6 +321,8 @@ export interface CalculationThread {
   brand: string;
   ticket: number;
   composition: string;
+  /** CR-GOTC-03 R1 — the thread's Tex count. Null when none is set; absent on an older server. */
+  tex?: number | null;
   /** From the operations — `''` groups the positions that have no colour yet. */
   colour: string;
   coneYieldM: number;
@@ -382,6 +401,8 @@ export interface IncompleteOperationRef {
   id: string;
   sequence: number;
   name: string;
+  /** CR-GOTC-03 R2 — what is still missing. Absent on an older server. */
+  completeness?: OperationCompleteness;
 }
 
 export interface CalculationDTO {
@@ -394,6 +415,10 @@ export interface CalculationDTO {
   operationCount: number;
   machineChangeovers: number;
   machineTypesUsed: MachineTypeToken[];
+  /**
+   * CR-GOTC-03 R2 — true once there is anything to buy. It no longer waits for every operation
+   * to be complete; `incompleteOperations` says what an order made now would leave out.
+   */
   canCreateOrder: boolean;
   incompleteOperations: IncompleteOperationRef[];
   threads: CalculationThread[];
@@ -547,6 +572,9 @@ export interface OrderLineDTO {
   brand: string;
   ticket: number;
   composition: string;
+  /** CR-GOTC-03 R1 — frozen with the order. Null when none was set; absent on an older server. */
+  tex?: number | null;
+  /** `''` when the positions had no colour yet (CR-GOTC-03 R2). */
   colour: string;
   coneYieldM: number;
   metresPerGarment: number;
@@ -587,7 +615,19 @@ export interface OrderListItem {
   /** CR-GOTC-02 R2 — set together when production closes. */
   completedByName?: string | null;
   completedAt?: string | null;
+  /**
+   * CR-GOTC-03 R2 — operations not complete when the order was made. 0 = the order covers the
+   * whole breakdown. Absent on an older server.
+   */
+  incompleteOperationCount?: number;
   note: string;
+}
+
+/** CR-GOTC-03 R2 — one operation the order was made without, frozen with it. */
+export interface OrderIncompleteOperationDTO {
+  sequence: number;
+  name: string;
+  completeness: OperationCompleteness;
 }
 
 export interface OrderDTO extends OrderListItem {
@@ -595,6 +635,8 @@ export interface OrderDTO extends OrderListItem {
   rows: OrderRowDTO[];
   /** The widest row — how many THREAD VARIETY columns the sheet prints. */
   maxCells: number;
+  /** In sequence order; empty when the breakdown was complete. Absent on an older server. */
+  incompleteOperations?: OrderIncompleteOperationDTO[];
 }
 
 export type OrderStatusCounts = Record<'All' | OrderStatus, number>;
@@ -670,7 +712,7 @@ export const ERROR_CODES = [
   'INVALID_TRANSITION',
   'LAST_ADMIN',
   'ADMIN_PERMISSIONS_FIXED',
-  'INCOMPLETE_OPERATIONS',
+  'NOTHING_TO_ORDER',
   'INTERNAL'
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

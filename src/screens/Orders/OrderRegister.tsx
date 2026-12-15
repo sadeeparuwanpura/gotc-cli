@@ -13,7 +13,7 @@ import { Num } from '../../components/Num';
 import { DEFAULT_PAGE_SIZE, Pagination } from '../../components/Pagination';
 import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
 import { OrderStatusPill, orderStatusColour } from '../../components/StatusPill';
-import { formatDate } from '../../lib/format';
+import { formatDate, plural } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
 import { ORDER_STATUSES, type OrderListItem, type OrderStatus } from '../../api/types';
 import { orderDeleteWarning } from './orderCopy';
@@ -176,7 +176,18 @@ export function OrderRegister(): JSX.Element {
 
           {items.map((order) => (
             <tr key={order.id} onClick={() => navigate(`/orders/${order.id}`)}>
-              <td className={`${tableStyles.mono} ${tableStyles.strong}`}>{order.code}</td>
+              <td className={`${tableStyles.mono} ${tableStyles.strong}`}>
+                {order.code}
+                {/* CR-GOTC-03 R2 — made before every operation was complete. */}
+                {(order.incompleteOperationCount ?? 0) > 0 ? (
+                  <span
+                    className={styles.partial}
+                    title={`Built from the data entered so far — ${plural(order.incompleteOperationCount ?? 0, 'operation')} not complete when it was made`}
+                  >
+                    partial
+                  </span>
+                ) : null}
+              </td>
               <td className={tableStyles.mono}>{order.styleNumber}</td>
               <td>{order.garmentName}</td>
               <td>{order.buyer}</td>

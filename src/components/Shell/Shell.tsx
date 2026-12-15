@@ -7,6 +7,7 @@ import {
   fetchGarments,
   fetchMachineTypes,
   fetchOrders,
+  fetchTexCounts,
   fetchThreads,
   fetchThreadStock,
   fetchUsers
@@ -67,6 +68,10 @@ export function Shell(): JSX.Element {
     queryKey: queryKeys.threads(1, '', 1),
     queryFn: ({ signal }) => fetchThreads({ page: 1, limit: 1 }, signal)
   });
+  const texCounts = useQuery({
+    queryKey: queryKeys.texCounts(1, '', 1),
+    queryFn: ({ signal }) => fetchTexCounts({ page: 1, limit: 1 }, signal)
+  });
   const threadStock = useQuery({
     queryKey: queryKeys.threadStock(1, '', 1),
     queryFn: ({ signal }) => fetchThreadStock({ page: 1, limit: 1 }, signal)
@@ -112,6 +117,12 @@ export function Shell(): JSX.Element {
       label: 'MASTER DATA',
       items: [
         { label: 'Threads', path: '/threads', count: threads.data?.total ?? null, matches: ['/threads'] },
+        {
+          label: 'Tex counts',
+          path: '/tex-counts',
+          count: texCounts.data?.total ?? null,
+          matches: ['/tex-counts']
+        },
         {
           label: 'Machine types',
           path: '/machine-types',

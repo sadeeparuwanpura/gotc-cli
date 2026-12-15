@@ -23,6 +23,8 @@ import type {
   RolePermissionRow,
   RoundingMode,
   SessionResponse,
+  TexCountDTO,
+  TexCountListResponse,
   ThreadDTO,
   ThreadListResponse,
   ThreadStockResponse,
@@ -94,6 +96,8 @@ export interface ThreadInput {
   composition: string;
   coneYieldM: number;
   unitPrice?: number;
+  /** CR-GOTC-03 R1 — null clears it. */
+  texCountId?: string | null;
 }
 
 export const createThread = (input: ThreadInput): Promise<ThreadDTO> =>
@@ -103,6 +107,27 @@ export const updateThread = (id: string, input: Partial<ThreadInput>): Promise<T
   api.patch<ThreadDTO>(`/threads/${id}`, input);
 
 export const deleteThread = (id: string): Promise<void> => api.delete(`/threads/${id}`);
+
+// --- Tex counts (CR-GOTC-03 R1) ---------------------------------------------
+
+export const fetchTexCounts = (
+  params: ListParams = {},
+  signal?: AbortSignal
+): Promise<TexCountListResponse> =>
+  api.get<TexCountListResponse>(`/tex-counts${query({ ...params })}`, signal);
+
+export interface TexCountInput {
+  tex: number;
+  description: string;
+}
+
+export const createTexCount = (input: TexCountInput): Promise<TexCountDTO> =>
+  api.post<TexCountDTO>('/tex-counts', input);
+
+export const updateTexCount = (id: string, input: TexCountInput): Promise<TexCountDTO> =>
+  api.patch<TexCountDTO>(`/tex-counts/${id}`, input);
+
+export const deleteTexCount = (id: string): Promise<void> => api.delete(`/tex-counts/${id}`);
 
 // --- machine types ----------------------------------------------------------
 

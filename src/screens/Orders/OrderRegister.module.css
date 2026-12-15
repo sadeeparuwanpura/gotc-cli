@@ -132,3 +132,17 @@
 .rowDeleteLocked {
   color: var(--ink-faint);
 }
+
+/* CR-GOTC-03 R2 — an order made from the data entered so far, before every operation was complete. */
+.partial {
+  display: inline-block;
+  margin-left: var(--gap-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  color: var(--warn);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+}

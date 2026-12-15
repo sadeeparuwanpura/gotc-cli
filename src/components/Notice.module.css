@@ -16,7 +16,7 @@
   background: var(--warn-bg);
 }
 
-/* The blocked banner: a mono tag, then the message. */
+/* The partial-data note (CR-GOTC-03 R2, formerly the blocked banner): a mono tag, then the message. */
 .blocked {
   border-color: var(--warn);
   background: var(--warn-bg);

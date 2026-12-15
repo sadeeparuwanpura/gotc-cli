@@ -7,6 +7,9 @@ export const queryKeys = {
   threads: (page = 1, search = '', limit = 25, garmentId = '') =>
     ['threads', page, search, limit, garmentId] as const,
   allThreads: ['threads'] as const,
+  /** CR-GOTC-03 R1 — the Tex counts tab, and the Tex select on the thread form. */
+  texCounts: (page = 1, search = '', limit = 25) => ['texCounts', page, search, limit] as const,
+  allTexCounts: ['texCounts'] as const,
   machineTypes: (page = 1, search = '', limit = 25) =>
     ['machineTypes', page, search, limit] as const,
   allMachineTypes: ['machineTypes'] as const,

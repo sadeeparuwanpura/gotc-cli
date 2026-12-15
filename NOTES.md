@@ -288,3 +288,24 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-02. On this sid
   enter cones used *or* cones left, and the server works out the other.
 - **Thread stock** is its own screen under Planning, with a printable data sheet at
   `/thread-stock/print`. Any order mutation invalidates it, since it is derived from orders.
+
+---
+
+## CR-GOTC-03 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-03. On this side:
+
+- **R1 — Tex counts is its own sidebar tab** under MASTER DATA, after Threads, built like the
+  fabric library: form panel, search, `Used on`, Admin-only delete that greys out while a thread
+  is set to the size. The thread library gained a Tex column and a Tex count select (the whole
+  list, `WHOLE_SET`). Tex also shows on each thread requirement row and in the cone order's
+  purchase summary.
+- **R2 — the red BLOCKED banner is gone.** `BlockedBanner` became `PartialDataNote`, shown above
+  the thread requirement table whenever an order could be made but some operations are not
+  complete. It names each one with what it is missing (`describeMissing`, `lib/format.ts`) and
+  links to its thread panel. The thread requirement table is the live cone order list: it was
+  always built from the data entered so far; now it says so.
+- **A partial order is marked everywhere it is read**: the success notice, a screen-only warning
+  on the order, "PARTIAL · n OF m OPERATIONS INCOMPLETE" in the sheet head, a printed NOT YET ON
+  THIS ORDER block, and a `partial` chip on the register.
+- **A no-colour order line prints "—"** in the COLOUR column rather than a blank cell.

@@ -24,7 +24,14 @@ import { noticeState } from '../../lib/notice';
 import { orderDeleteWarning } from './orderCopy';
 import { Sheet, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
 import { OrderStatusPill } from '../../components/StatusPill';
-import { formatDate, formatDateUpper, formatNumber, zeroPad } from '../../lib/format';
+import {
+  describeMissing,
+  formatDate,
+  formatDateUpper,
+  formatNumber,
+  plural,
+  zeroPad
+} from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
 import sheetDesk from '../../components/Sheet/Sheet.module.css';
 import styles from './OrderDetail.module.css';
@@ -145,7 +152,9 @@ export function OrderDetail(): JSX.Element {
       const text = (counts[lineKey(line)] ?? '').trim();
       const cones = Number(text);
       if (text === '' || !Number.isFinite(cones) || cones < 0) {
-        setCountError(`Enter the cones left for ${line.ticket} ${line.brand} ${line.colour} — 0 if none.`);
+        setCountError(
+          `Enter the cones left for ${line.ticket} ${line.brand}${line.colour ? ` ${line.colour}` : ''} — 0 if none.`
+        );
         return;
       }
       lines.push({ threadId: line.threadId, colour: line.colour, cones });
@@ -174,6 +183,9 @@ export function OrderDetail(): JSX.Element {
   const counted = record.lines.some(
     (line) => line.remainingCones !== null && line.remainingCones !== undefined
   );
+
+  /** CR-GOTC-03 R2 — operations that were not complete when the order was made. */
+  const incomplete = record.incompleteOperations ?? [];
 
   return (
     <>
@@ -278,6 +290,17 @@ export function OrderDetail(): JSX.Element {
         {notice ? <Notice variant="success">{notice}</Notice> : null}
         {error ? <Notice variant="warning">{error}</Notice> : null}
 
+        {incomplete.length > 0 ? (
+          <div data-print="hide">
+            <Notice variant="warning">
+              Built from the data entered so far: {plural(incomplete.length, 'operation')} of{' '}
+              {record.rows.length} {incomplete.length === 1 ? 'was' : 'were'} not complete when this
+              order was made, so {incomplete.length === 1 ? 'its' : 'their'} missing threads are not on
+              it. The sheet lists {incomplete.length === 1 ? 'it' : 'them'} under NOT YET ON THIS ORDER.
+            </Notice>
+          </div>
+        ) : null}
+
         {confirmingDelete ? (
           <div data-print="hide">
             <ConfirmDelete
@@ -381,6 +404,11 @@ export function OrderDetail(): JSX.Element {
               <div className={sheetStyles.headMono}>
                 WASTAGE {record.wastagePercent}% · {formatNumber(record.totalCones)} CONES
               </div>
+              {incomplete.length > 0 ? (
+                <div className={sheetStyles.headMono}>
+                  PARTIAL · {incomplete.length} OF {record.rows.length} OPERATIONS INCOMPLETE
+                </div>
+              ) : null}
               <div className={sheetStyles.stamp}>{stamp}</div>
             </div>
           </div>
@@ -416,6 +444,34 @@ export function OrderDetail(): JSX.Element {
             </tbody>
           </table>
 
+          {incomplete.length > 0 ? (
+            <div className={sheetStyles.summaryRule}>
+              <div className={sheetStyles.summaryLabel}>
+                NOT YET ON THIS ORDER — INCOMPLETE WHEN IT WAS MADE
+              </div>
+              <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
+                <thead>
+                  <tr>
+                    <th style={{ width: '44px' }}>#</th>
+                    <th>ACTION</th>
+                    <th>MISSING</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incomplete.map((operation) => (
+                    <tr key={operation.sequence}>
+                      <td className={`${sheetStyles.mono} ${sheetStyles.strong}`}>
+                        {zeroPad(operation.sequence)}
+                      </td>
+                      <td>{operation.name}</td>
+                      <td>{describeMissing(operation.completeness).toUpperCase()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
           <div className={sheetStyles.summaryRule}>
             <div className={sheetStyles.summaryLabel}>PURCHASE SUMMARY</div>
             <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
@@ -423,6 +479,7 @@ export function OrderDetail(): JSX.Element {
                 <tr>
                   <th>THREAD</th>
                   <th style={{ width: '90px' }}>TICKET</th>
+                  <th style={{ width: '70px' }}>TEX</th>
                   <th>COMPOSITION</th>
                   <th style={{ width: '110px' }}>COLOUR</th>
                   <th style={{ width: '150px' }} className={sheetStyles.right}>
@@ -443,8 +500,9 @@ export function OrderDetail(): JSX.Element {
                   <tr key={`${line.threadId}|${line.colour}`}>
                     <td className={sheetStyles.strong}>{line.brand.toUpperCase()}</td>
                     <td className={sheetStyles.mono}>{line.ticket}</td>
+                    <td className={sheetStyles.mono}>{line.tex ?? '—'}</td>
                     <td>{line.composition}</td>
-                    <td>{line.colour}</td>
+                    <td>{line.colour || '—'}</td>
                     <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
                       {formatNumber(line.metresWithWastage)}
                     </td>
@@ -461,7 +519,7 @@ export function OrderDetail(): JSX.Element {
                   </tr>
                 ))}
                 <tr className={sheetStyles.totalRow}>
-                  <td colSpan={4}>ORDER TOTAL</td>
+                  <td colSpan={5}>ORDER TOTAL</td>
                   <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
                     {formatNumber(record.totalMetres)}
                   </td>

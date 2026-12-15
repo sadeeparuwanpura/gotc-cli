@@ -75,6 +75,32 @@ export function describeCascade(operationCount: number, orderCount: number): str
 }
 
 /**
+ * CR-GOTC-03 R2 — what an incomplete operation is still missing, from the server's counts:
+ * "no machine type", or "1 position without a thread · 2 without a colour". `''` when the
+ * server sent no breakdown (an older server).
+ */
+export function describeMissing(
+  completeness:
+    | { noMachineType: boolean; positionsWithoutThread: number; positionsWithoutColour: number }
+    | undefined
+): string {
+  if (!completeness) return '';
+  if (completeness.noMachineType) return 'no machine type';
+  const parts: string[] = [];
+  if (completeness.positionsWithoutThread > 0) {
+    parts.push(`${plural(completeness.positionsWithoutThread, 'position')} without a thread`);
+  }
+  if (completeness.positionsWithoutColour > 0) {
+    parts.push(
+      parts.length === 0
+        ? `${plural(completeness.positionsWithoutColour, 'position')} without a colour`
+        : `${completeness.positionsWithoutColour} without a colour`
+    );
+  }
+  return parts.join(' · ');
+}
+
+/**
  * The arithmetic line under a thread row, exactly as the spec writes it — plus the reason
  * when consumption is not what decided the number.
  *
