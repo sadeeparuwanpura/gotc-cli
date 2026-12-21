@@ -8,16 +8,19 @@ interface SheetDeskProps {
   label: string;
   onBack: () => void;
   backLabel: string;
+  /** Controls before Back and Print — the breakdown's sample room / production line switch. */
+  extra?: ReactNode;
   children: ReactNode;
 }
 
 /** Screen chrome above a printable page. Hidden when printing. */
-export function SheetDesk({ label, onBack, backLabel, children }: SheetDeskProps): JSX.Element {
+export function SheetDesk({ label, onBack, backLabel, extra, children }: SheetDeskProps): JSX.Element {
   return (
     <div className={styles.desk}>
       <div className={styles.chrome} data-print="hide">
         <span className={styles.chromeLabel}>{label}</span>
         <div className={styles.chromeActions}>
+          {extra}
           <Button onClick={onBack}>{backLabel}</Button>
           <Button variant="ink" onClick={() => window.print()}>
             Print

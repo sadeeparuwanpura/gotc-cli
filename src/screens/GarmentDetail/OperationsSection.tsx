@@ -15,7 +15,7 @@ import type { PermissionGate } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { MachineLegend } from '../../components/MachineToken';
 import { EmptyState, SectionHead } from '../../components/Screen';
-import type { MachineTypeDTO, OperationDTO, ThreadDTO } from '../../api/types';
+import type { MachineTypeDTO, MachineTypeToken, OperationDTO, ThreadDTO } from '../../api/types';
 import { ImportOperations } from './ImportOperations';
 import { OperationRow } from './OperationRow';
 import styles from './Operations.module.css';
@@ -23,7 +23,10 @@ import styles from './Operations.module.css';
 interface OperationsSectionProps {
   garmentId: string;
   operations: OperationDTO[];
+  /** The whole library — every operation's machine select offers all of it. */
   machineTypes: MachineTypeDTO[];
+  /** CR-GOTC-04 R5 — what the legend shows: only the machine types this style uses. */
+  machineTypesUsed: MachineTypeToken[];
   threads: ThreadDTO[];
   machineChangeovers: number;
   gate: PermissionGate;
@@ -37,6 +40,7 @@ export function OperationsSection({
   garmentId,
   operations,
   machineTypes,
+  machineTypesUsed,
   threads,
   machineChangeovers,
   gate,
@@ -172,7 +176,7 @@ export function OperationsSection({
         hint={
           <>
             {gate.can ? null : <span>{gate.hint} · </span>}
-            <MachineLegend machineTypes={machineTypes} />
+            <MachineLegend machineTypes={machineTypesUsed} />
           </>
         }
       />

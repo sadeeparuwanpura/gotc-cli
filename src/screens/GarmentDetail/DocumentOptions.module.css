@@ -1,0 +1,111 @@
+/*
+ * CR-GOTC-04 R1/R2 — the inline "sample room or production line?" panel under the sub-header,
+ * shared by the operation breakdown and the cone order. A panel, not a modal, like the import
+ * panel and the delete confirmation; the two choices are cards like the empty operations state.
+ */
+
+.panel {
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  margin-top: var(--gap-5);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-5);
+  padding: var(--gap-4) var(--cell-x-edge);
+  border-bottom: 1px solid var(--line-2);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gap-5);
+  padding: var(--card-pad);
+}
+
+.choice {
+  border: 1px solid var(--line);
+  background: var(--paper-alt);
+  padding: var(--card-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.choiceTitle {
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+}
+
+.choiceBody {
+  font-size: var(--text-dense);
+  color: var(--ink-soft);
+  line-height: 1.6;
+  flex: 1;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2) var(--gap-5);
+  font-size: var(--text-dense);
+  color: var(--ink-soft);
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+
+/* What the order would buy, thread by thread — the machine setup's chip, smaller. */
+.lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-1) var(--gap-2);
+}
+
+.lineChip {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  padding: 2px var(--gap-2);
+}
+
+.quantity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
+  font-size: var(--text-dense);
+}
+
+.quantityInput {
+  width: 84px;
+}
+
+.note {
+  padding: 0 var(--card-pad) var(--card-pad);
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+/* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .choices {
+    grid-template-columns: 1fr;
+  }
+
+  .choice > button {
+    min-height: var(--tap-target);
+  }
+}

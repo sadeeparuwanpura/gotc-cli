@@ -284,6 +284,11 @@ export interface GarmentDTO {
   status: GarmentStatus;
   wastagePercent: number;
   description: string;
+  /**
+   * CR-GOTC-04 R3 — entered by hand; `''` when there are none, and clearing it to `''` is how
+   * the garment screen deletes it. Absent on an older server.
+   */
+  threadMatchingRequirements?: string;
   fabrics: GarmentFabricDTO[];
   /** The three approval fields are null together — reopening a style clears them. */
   approvedBy: string | null;
@@ -381,11 +386,29 @@ export interface MachineSetupLine {
   cones: number;
 }
 
+/** CR-GOTC-04 R1 — the machines of one type standing in the sample room or on the line. */
+export interface MachineAllocation {
+  machineTypeId: string;
+  machineTypeName: string;
+  machineTypeCode: string;
+  machineTypeColour: string;
+  /** Every operation sewn on this machine type, in sequence order. */
+  operationSequences: number[];
+  /** SAMPLE_ROOM: 1. PRODUCTION_LINE: Σ the operations' machines — from the server. */
+  machines: number;
+}
+
 export interface MachineSetup {
   mode: MachineSetupMode;
   groups: MachineSetupGroup[];
   lines: MachineSetupLine[];
   totalCones: number;
+  /**
+   * CR-GOTC-04 R1 — per machine type, in order of first use. Counts every operation with a
+   * machine type, seam length or not. Absent on an older server.
+   */
+  allocation?: MachineAllocation[];
+  totalMachines?: number;
 }
 
 export interface CalculationOperation {
@@ -409,6 +432,8 @@ export interface CalculationDTO {
   quantity: number;
   wastagePercent: number;
   roundingMode: RoundingMode;
+  /** CR-GOTC-04 R2 — the machines the threading floor counted. Absent on an older server. */
+  setupMode?: MachineSetupMode;
   totalMetres: number;
   totalCones: number;
   threadCount: number;
@@ -592,6 +617,8 @@ export interface OrderRowDTO {
   sequence: number;
   name: string;
   machineName: string;
+  /** CR-GOTC-04 R2 — the operation's machines when the order was made. Absent on an older server. */
+  machines?: number;
   cells: string[];
 }
 
@@ -605,6 +632,11 @@ export interface OrderListItem {
   quantity: number;
   wastagePercent: number;
   roundingMode: RoundingMode;
+  /**
+   * CR-GOTC-04 R2 — made for the sample room or the production line. Null on orders made before
+   * it; absent on an older server.
+   */
+  setupMode?: MachineSetupMode | null;
   status: OrderStatus;
   totalMetres: number;
   totalCones: number;
@@ -637,6 +669,8 @@ export interface OrderDTO extends OrderListItem {
   maxCells: number;
   /** In sequence order; empty when the breakdown was complete. Absent on an older server. */
   incompleteOperations?: OrderIncompleteOperationDTO[];
+  /** CR-GOTC-04 R3 — the style's thread matching requirements, frozen with the order. */
+  threadMatchingRequirements?: string;
 }
 
 export type OrderStatusCounts = Record<'All' | OrderStatus, number>;

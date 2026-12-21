@@ -18,6 +18,8 @@
 
 .chromeActions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--gap-3);
 }
 
@@ -153,6 +155,23 @@
   border-bottom: 1px solid #000000;
 }
 
+/*
+ * CR-GOTC-04 R3 — text entered by hand (threads matching requirements), printed as written:
+ * its line breaks are the author's.
+ */
+.prose {
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: var(--gap-3);
+}
+
+/* A labelled block straight under the head, before the first table — no rule of its own. */
+.noteBlock {
+  margin-top: var(--gap-5);
+}
+
 /* Footer pinned to the bottom of the page above a 1px black rule. */
 .footer {
   margin-top: auto;
@@ -164,6 +183,18 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.02em;
+}
+
+/* The desk chrome stacks above the page once its controls no longer fit beside the label. */
+@media (max-width: 700px) {
+  .chrome {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .chromeActions {
+    justify-content: flex-start;
+  }
 }
 
 @media print {

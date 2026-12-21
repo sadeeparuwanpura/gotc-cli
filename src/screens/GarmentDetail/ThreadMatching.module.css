@@ -1,0 +1,56 @@
+/* CR-GOTC-04 R3 — threads matching requirements on the garment screen. */
+
+.editor,
+.saved {
+  display: grid;
+  gap: var(--gap-4);
+}
+
+.textarea {
+  min-height: var(--textarea-notes-h);
+}
+
+/* Entered by hand, so its line breaks are the user's and are kept. */
+.text {
+  font-size: var(--text-body);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
+}
+
+.count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-faint);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-5);
+  font-size: var(--text-body);
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+/* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .empty {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > button {
+    min-height: var(--tap-target);
+  }
+}

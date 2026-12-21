@@ -1,0 +1,32 @@
+/* Moved from MachineSetup.module.css (.modeRow / .modeButton) when the breakdown sheet needed it too. */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.button {
+  font-size: var(--text-dense);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 7px var(--gap-4);
+  background: var(--paper);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+@media (max-width: 700px) {
+  .button {
+    min-height: var(--tap-target);
+    flex: 1 1 auto;
+  }
+}

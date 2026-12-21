@@ -1,27 +1,8 @@
 /* Mirrors ThreadRequirement.module.css: a bespoke bordered table ending in a dark total row. */
 
+/* The toggle itself is components/SetupModeSwitch — shared with the breakdown sheet. */
 .modeRow {
-  display: flex;
-  gap: var(--gap-2);
   margin-bottom: var(--gap-4);
-}
-
-.modeButton {
-  font-size: var(--text-dense);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  padding: 7px var(--gap-4);
-  background: var(--paper);
-}
-
-.modeButton:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-
-.modeButtonActive {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--on-ink);
 }
 
 .table {
@@ -169,15 +150,6 @@
 /* --- responsive ------------------------------------------------------------ */
 
 @media (max-width: 700px) {
-  .modeRow {
-    flex-wrap: wrap;
-  }
-
-  .modeButton {
-    min-height: var(--tap-target);
-    flex: 1 1 auto;
-  }
-
   .itemPosition {
     min-width: 0;
   }

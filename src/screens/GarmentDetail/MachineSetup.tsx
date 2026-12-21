@@ -8,6 +8,7 @@ import { EmptyRow } from '../../components/DataTable';
 import { MachineToken } from '../../components/MachineToken';
 import { Num } from '../../components/Num';
 import { SectionHead } from '../../components/Screen';
+import { SetupModeSwitch } from '../../components/SetupModeSwitch';
 import { zeroPad } from '../../lib/format';
 import type { CalculationDTO, MachineSetup as MachineSetupData, MachineSetupMode, OperationDTO } from '../../api/types';
 import styles from './MachineSetup.module.css';
@@ -131,22 +132,7 @@ export function MachineSetup({
       />
 
       <div className={styles.modeRow}>
-        <button
-          type="button"
-          className={`${styles.modeButton} ${mode === 'SAMPLE_ROOM' ? styles.modeButtonActive : ''}`}
-          aria-pressed={mode === 'SAMPLE_ROOM'}
-          onClick={() => setMode('SAMPLE_ROOM')}
-        >
-          Sample room — one machine of each type
-        </button>
-        <button
-          type="button"
-          className={`${styles.modeButton} ${mode === 'PRODUCTION_LINE' ? styles.modeButtonActive : ''}`}
-          aria-pressed={mode === 'PRODUCTION_LINE'}
-          onClick={() => setMode('PRODUCTION_LINE')}
-        >
-          Production line — machines per operation
-        </button>
+        <SetupModeSwitch mode={mode} onChange={setMode} />
       </div>
 
       <div className="scrollX">

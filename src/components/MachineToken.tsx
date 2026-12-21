@@ -1,4 +1,4 @@
-import type { MachineTypeDTO, MachineTypeToken } from '../api/types';
+import type { MachineTypeToken } from '../api/types';
 import styles from './MachineToken.module.css';
 
 export function MachineToken({
@@ -29,8 +29,11 @@ export function MachineTokenRow({ machines }: { machines: MachineTypeToken[] }):
   );
 }
 
-/** The legend beside the operations heading: token + code, for every machine type. */
-export function MachineLegend({ machineTypes }: { machineTypes: MachineTypeDTO[] }): JSX.Element {
+/**
+ * The legend beside the operations heading: token + code. CR-GOTC-04 R5 — only the machine
+ * types the style's operations use, in sequence order, not the whole library.
+ */
+export function MachineLegend({ machineTypes }: { machineTypes: MachineTypeToken[] }): JSX.Element {
   return (
     <div className={styles.legend}>
       {machineTypes.map((machine) => (

@@ -33,6 +33,7 @@ import {
   zeroPad
 } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
+import { SETUP_MODE_DETAIL, SETUP_MODE_LABEL } from '../../lib/setupMode';
 import sheetDesk from '../../components/Sheet/Sheet.module.css';
 import styles from './OrderDetail.module.css';
 
@@ -187,6 +188,19 @@ export function OrderDetail(): JSX.Element {
   /** CR-GOTC-03 R2 — operations that were not complete when the order was made. */
   const incomplete = record.incompleteOperations ?? [];
 
+  /**
+   * CR-GOTC-04 R2 — the sample room or the production line. Null on an order made before it,
+   * which then prints exactly as it always did. A production line order prints each
+   * operation's machines, because they decide how many cones stand threaded at once.
+   */
+  const setupMode = record.setupMode ?? null;
+  const productionLine = setupMode === 'PRODUCTION_LINE';
+  const modeStamp = setupMode
+    ? `${SETUP_MODE_LABEL[setupMode]} — ${SETUP_MODE_DETAIL[setupMode]}`.toUpperCase()
+    : null;
+  /** CR-GOTC-04 R3 — frozen with the order, so editing the style never changes this paper. */
+  const threadMatching = (record.threadMatchingRequirements ?? '').trim();
+
   return (
     <>
       <div className={styles.chrome} data-print="hide">
@@ -200,6 +214,11 @@ export function OrderDetail(): JSX.Element {
             </div>
             <div className={styles.meta}>
               <span className={styles.metaItem}>{record.buyer}</span>
+              {setupMode ? (
+                <span className={styles.metaItem}>
+                  {SETUP_MODE_LABEL[setupMode]} — {SETUP_MODE_DETAIL[setupMode]}
+                </span>
+              ) : null}
               <span className={styles.metaItem}>
                 Qty <span className={styles.metaFigure}>{formatNumber(record.quantity)}</span> pcs
               </span>
@@ -401,6 +420,7 @@ export function OrderDetail(): JSX.Element {
             </div>
             <div className={sheetStyles.headRight}>
               <div>For project managers</div>
+              {modeStamp ? <div className={sheetStyles.headMono}>{modeStamp}</div> : null}
               <div className={sheetStyles.headMono}>
                 WASTAGE {record.wastagePercent}% · {formatNumber(record.totalCones)} CONES
               </div>
@@ -413,12 +433,24 @@ export function OrderDetail(): JSX.Element {
             </div>
           </div>
 
+          {threadMatching ? (
+            <div className={sheetStyles.noteBlock}>
+              <div className={sheetStyles.summaryLabel}>THREADS MATCHING REQUIREMENTS</div>
+              <p className={sheetStyles.prose}>{threadMatching}</p>
+            </div>
+          ) : null}
+
           <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
             <thead>
               <tr>
                 <th style={{ width: '44px' }}>#</th>
                 <th>ACTION</th>
                 <th style={{ width: '190px' }}>MACHINE TYPE</th>
+                {productionLine ? (
+                  <th style={{ width: '80px' }} className={sheetStyles.right}>
+                    MACHINES
+                  </th>
+                ) : null}
                 {varietyColumns.map((index) => (
                   <th key={index} style={{ width: '190px' }}>
                     THREAD VARIETY
@@ -434,6 +466,11 @@ export function OrderDetail(): JSX.Element {
                   </td>
                   <td>{row.name}</td>
                   <td>{row.machineName}</td>
+                  {productionLine ? (
+                    <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
+                      {row.machineName ? formatNumber(row.machines ?? 1) : '—'}
+                    </td>
+                  ) : null}
                   {varietyColumns.map((index) => (
                     <td key={index} className={sheetStyles.mono}>
                       {row.cells[index] ?? ''}
@@ -533,7 +570,11 @@ export function OrderDetail(): JSX.Element {
           </div>
 
           <SheetFooter
-            parts={[`${record.code} · ${record.styleNumber} · THREAD CONE ORDER`, stamp, 'PAGE 1 OF 1']}
+            parts={[
+              `${record.code} · ${record.styleNumber} · THREAD CONE ORDER${setupMode ? ` · ${SETUP_MODE_LABEL[setupMode].toUpperCase()}` : ''}`,
+              stamp,
+              'PAGE 1 OF 1'
+            ]}
           />
         </Sheet>
       </div>

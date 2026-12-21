@@ -146,3 +146,18 @@
   border-radius: var(--radius-small);
   padding: 0 5px;
 }
+
+/* CR-GOTC-04 R2 — sample room or production line. Information, not a warning, so it stays grey. */
+.mode {
+  display: inline-block;
+  margin-left: var(--gap-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  color: var(--ink-soft);
+  background: var(--paper-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+  white-space: nowrap;
+}

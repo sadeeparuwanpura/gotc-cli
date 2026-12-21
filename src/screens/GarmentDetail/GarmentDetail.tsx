@@ -4,7 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import {
   approveGarment,
-  createOrder,
   deleteGarment,
   duplicateGarment,
   fetchCalculation,
@@ -20,18 +19,24 @@ import { queryKeys } from '../../api/queryKeys';
 import { useDeleteGate, usePermission } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { ConfirmDelete } from '../../components/ConfirmDelete';
-import { DataTable, Chips, tableStyles } from '../../components/DataTable';
 import { MachineToken } from '../../components/MachineToken';
 import { Notice } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { Card, CardBody, SectionHead } from '../../components/Screen';
 import { GarmentStatusPill } from '../../components/StatusPill';
-import { describeCascade, formatDate, plural } from '../../lib/format';
+import { describeCascade, formatDate } from '../../lib/format';
 import { noticeState, useRouteNotice } from '../../lib/notice';
+import { BreakdownOptions } from './BreakdownOptions';
+import { FabricsSection } from './FabricsSection';
 import { MachineSetup } from './MachineSetup';
 import { OperationsSection } from './OperationsSection';
+import { OrderOptions } from './OrderOptions';
+import { ThreadMatching } from './ThreadMatching';
 import { ThreadRequirement } from './ThreadRequirement';
 import styles from './GarmentDetail.module.css';
+
+/** CR-GOTC-04 R1/R2 — which "sample room or production line?" panel is open, if either. */
+type DocumentChoice = 'breakdown' | 'order' | null;
 
 export function GarmentDetail(): JSX.Element {
   const { id = '' } = useParams();
@@ -44,11 +49,21 @@ export function GarmentDetail(): JSX.Element {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const infoGate = usePermission('info');
+  const fabricsGate = usePermission('fabrics');
   const operationsGate = usePermission('operations');
   const ordersGate = usePermission('orders');
   const approveGate = usePermission('approve');
   const deleteGate = useDeleteGate();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [choosing, setChoosing] = useState<DocumentChoice>(null);
+
+  /** The panel opens at the top of the body, under the sub-header — bring it into view. */
+  function choose(next: DocumentChoice): void {
+    setError(null);
+    setConfirmingDelete(false);
+    setChoosing(choosing === next ? null : next);
+    if (next !== null && choosing !== next) window.scrollTo({ top: 0 });
+  }
 
   const garment = useQuery({
     queryKey: queryKeys.garment(id),
@@ -113,32 +128,6 @@ export function GarmentDetail(): JSX.Element {
     },
     onError: (caught: unknown) =>
       setError(caught instanceof ApiError ? caught.message : 'The garment could not be duplicated.')
-  });
-
-  /**
-   * CR-GOTC-03 R2 — built from the data entered so far. Only "nothing to order yet" is refused,
-   * and that arrives as an ordinary message.
-   */
-  const order = useMutation({
-    mutationFn: () => createOrder({ garmentId: id }),
-    onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.allOrders });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
-      const left = created.incompleteOperationCount ?? 0;
-      navigate(`/orders/${created.id}`, {
-        state: noticeState({
-          variant: 'success',
-          message:
-            `${created.code} created for ${created.styleNumber} — ${created.totalCones} cones.` +
-            (left > 0
-              ? ` Built from the data entered so far: ${plural(left, 'operation')} not complete yet ${left === 1 ? 'is' : 'are'} listed on the order.`
-              : '')
-        })
-      });
-    },
-    onError: (caught: unknown) => {
-      setError(caught instanceof ApiError ? caught.message : 'The cone order could not be created.');
-    }
   });
 
   /** Opens an operation's thread panel and brings the operations table into view. */
@@ -265,22 +254,28 @@ export function GarmentDetail(): JSX.Element {
             </Button>
             <Button
               variant="quiet"
-              onClick={() => setConfirmingDelete(true)}
+              onClick={() => {
+                setChoosing(null);
+                setConfirmingDelete(true);
+              }}
               disabled={!deleteGate.can || remove.isPending}
               {...(deleteGate.can ? {} : { title: deleteGate.hint })}
             >
               Delete
             </Button>
-            <Button variant="outline" onClick={() => navigate(`/garments/${record.id}/breakdown`)}>
+            {/* CR-GOTC-04 R1/R2 — each asks "sample room or production line?" before it generates. */}
+            <Button
+              variant="outline"
+              onClick={() => choose('breakdown')}
+              aria-expanded={choosing === 'breakdown'}
+            >
               Operation breakdown
             </Button>
             <Button
               variant="ink"
-              onClick={() => {
-                setError(null);
-                order.mutate();
-              }}
-              disabled={order.isPending || !ordersGate.can}
+              onClick={() => choose('order')}
+              aria-expanded={choosing === 'order'}
+              disabled={!ordersGate.can}
               {...(ordersGate.can ? {} : { title: ordersGate.hint })}
             >
               Create thread cone order
@@ -304,6 +299,19 @@ export function GarmentDetail(): JSX.Element {
               : ''}
             . This cannot be undone.
           </ConfirmDelete>
+        ) : null}
+
+        {choosing === 'breakdown' ? (
+          <BreakdownOptions garmentId={record.id} calculation={figures} onClose={() => setChoosing(null)} />
+        ) : null}
+        {choosing === 'order' ? (
+          <OrderOptions
+            garment={record}
+            calculation={figures}
+            gate={ordersGate}
+            onClose={() => setChoosing(null)}
+            onError={setError}
+          />
         ) : null}
 
         {routeNotice ? <Notice variant={routeNotice.variant}>{routeNotice.message}</Notice> : null}
@@ -374,6 +382,7 @@ export function GarmentDetail(): JSX.Element {
             {[
               ['Garment information', 'garment-information', null],
               ['Fabrics', 'fabrics', record.fabrics.length],
+              ['Thread matching', 'thread-matching', null],
               ['Operations', 'operations', figures.operationCount],
               ['Machine setup', 'machine-setup', null],
               ['Thread requirement', 'thread-requirement', figures.threadCount]
@@ -427,48 +436,20 @@ export function GarmentDetail(): JSX.Element {
               </Card>
             </section>
 
-            <section id="fabrics">
-              <SectionHead
-                title={
-                  <>
-                    Fabrics <span className="mono">{record.fabrics.length}</span>
-                  </>
-                }
-              />
-              <DataTable hoverRows>
-                <thead>
-                  <tr>
-                    <th>Fabric</th>
-                    <th>Composition</th>
-                    <th className={tableStyles.right}>GSM</th>
-                    <th>Colour</th>
-                    <th>Supplier</th>
-                    <th>Garment parts</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {record.fabrics.map((fabric) => (
-                    <tr key={fabric.id}>
-                      <td className={tableStyles.strong}>{fabric.name}</td>
-                      <td>{fabric.composition}</td>
-                      <td className={`${tableStyles.right} ${tableStyles.mono}`}>
-                        <Num value={fabric.gsm} />
-                      </td>
-                      <td>{fabric.colour}</td>
-                      <td>{fabric.supplier}</td>
-                      <td>
-                        <Chips items={fabric.parts} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
-            </section>
+            <FabricsSection
+              garment={record}
+              gate={fabricsGate}
+              onNotice={setNotice}
+              onError={setError}
+            />
+
+            <ThreadMatching garment={record} gate={infoGate} onNotice={setNotice} onError={setError} />
 
             <OperationsSection
               garmentId={record.id}
               operations={operations.data ?? []}
               machineTypes={machineTypes.data?.items ?? []}
+              machineTypesUsed={figures.machineTypesUsed}
               threads={threads.data?.items ?? []}
               machineChangeovers={figures.machineChangeovers}
               gate={operationsGate}

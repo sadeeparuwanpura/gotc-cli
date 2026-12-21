@@ -15,25 +15,10 @@ import { Button } from '../../components/Button';
 import { Card, CardBody, CardHeader, Screen, ScreenHeader } from '../../components/Screen';
 import { Field, fieldStyles } from '../../components/Field';
 import { Num } from '../../components/Num';
+import { PartPicker } from '../../components/PartPicker';
 import { noticeState } from '../../lib/notice';
 import { GARMENT_STATUSES, type GarmentStatus } from '../../api/types';
 import styles from './NewGarment.module.css';
-
-/** Suggested parts are a frontend constant, not a collection. Users may type others. */
-const SUGGESTED_PARTS = [
-  'Body',
-  'Sleeve',
-  'Neckband',
-  'Collar',
-  'Cuff',
-  'Hood',
-  'Pocket',
-  'Hem',
-  'Neck tape',
-  'Placket',
-  'Waistband',
-  'Side panel'
-];
 
 interface FabricRow {
   fabricId: string;
@@ -57,6 +42,7 @@ export function NewGarment(): JSX.Element {
   const [wastagePercent, setWastagePercent] = useState('12');
   const [status, setStatus] = useState<GarmentStatus>('Draft');
   const [description, setDescription] = useState('');
+  const [threadMatching, setThreadMatching] = useState('');
   const [rows, setRows] = useState<FabricRow[]>([BLANK_ROW]);
   const [copyFrom, setCopyFrom] = useState('');
   const [startFromCopy, setStartFromCopy] = useState(false);
@@ -120,27 +106,6 @@ export function NewGarment(): JSX.Element {
     setRows(rows.map((row, position) => (position === index ? { ...row, ...patch } : row)));
   }
 
-  function togglePart(index: number, part: string): void {
-    const row = rows[index];
-    if (!row) return;
-    updateRow(index, {
-      parts: row.parts.includes(part)
-        ? row.parts.filter((entry) => entry !== part)
-        : [...row.parts, part]
-    });
-  }
-
-  function addCustomPart(index: number): void {
-    const row = rows[index];
-    if (!row) return;
-    const part = row.custom.trim();
-    if (part === '' || row.parts.includes(part)) {
-      updateRow(index, { custom: '' });
-      return;
-    }
-    updateRow(index, { parts: [...row.parts, part], custom: '' });
-  }
-
   function removeRow(index: number): void {
     const remaining = rows.filter((_row, position) => position !== index);
     // Removing the last row leaves one empty row.
@@ -197,6 +162,7 @@ export function NewGarment(): JSX.Element {
       ...(season.trim() ? { season: season.trim() } : {}),
       ...(sizeRange.trim() ? { sizeRange: sizeRange.trim() } : {}),
       ...(description.trim() ? { description: description.trim() } : {}),
+      ...(threadMatching.trim() ? { threadMatchingRequirements: threadMatching.trim() } : {}),
       ...(startFromCopy && copyFrom ? { copyOperationsFrom: copyFrom } : {})
     });
   }
@@ -339,44 +305,12 @@ export function NewGarment(): JSX.Element {
                       </div>
                     </div>
 
-                    <div>
-                      <div className={styles.partsLabel}>
-                        Parts cut from it —{' '}
-                        {row.parts.length === 0 ? 'none yet' : `${row.parts.length} selected`}
-                      </div>
-                      <div className={styles.chips}>
-                        {[
-                          ...SUGGESTED_PARTS,
-                          ...row.parts.filter((part) => !SUGGESTED_PARTS.includes(part))
-                        ].map((part) => (
-                          <button
-                            key={part}
-                            type="button"
-                            className={`${styles.chip} ${row.parts.includes(part) ? styles.chipActive : ''}`}
-                            aria-pressed={row.parts.includes(part)}
-                            onClick={() => togglePart(index, part)}
-                          >
-                            {part}
-                          </button>
-                        ))}
-                      </div>
-                      <div className={styles.customPart}>
-                        <input
-                          className={`${fieldStyles.input} ${styles.customInput}`}
-                          placeholder="Another part"
-                          aria-label={`Custom part for fabric ${index + 1}`}
-                          value={row.custom}
-                          onChange={(event) => updateRow(index, { custom: event.target.value })}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.preventDefault();
-                              addCustomPart(index);
-                            }
-                          }}
-                        />
-                        <Button onClick={() => addCustomPart(index)}>Add part</Button>
-                      </div>
-                    </div>
+                    <PartPicker
+                      parts={row.parts}
+                      custom={row.custom}
+                      label={`fabric ${index + 1}`}
+                      onChange={(patch) => updateRow(index, patch)}
+                    />
 
                     <button
                       type="button"
@@ -402,6 +336,20 @@ export function NewGarment(): JSX.Element {
                   .
                 </span>
               </div>
+            </CardBody>
+          </Card>
+
+          {/* CR-GOTC-04 R3 — after the garment information and fabrics, before the operations. */}
+          <Card>
+            <CardHeader title="Threads matching requirements" note="Optional — editable after saving" />
+            <CardBody>
+              <textarea
+                className={`${fieldStyles.textarea} ${styles.threadMatching}`}
+                aria-label="Threads matching requirements"
+                placeholder="How the threads must match — e.g. needle thread to the body shade, contrast bartack on the neck tape."
+                value={threadMatching}
+                onChange={(event) => setThreadMatching(event.target.value)}
+              />
             </CardBody>
           </Card>
         </div>

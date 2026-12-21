@@ -1,0 +1,44 @@
+/* The garment-parts chips under a fabric — moved here from NewGarment.module.css unchanged. */
+
+.partsLabel {
+  font-size: var(--text-meta-lg);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  margin-bottom: var(--gap-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.chip {
+  font-size: var(--text-meta-lg);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: var(--radius-small);
+  padding: 3px 8px;
+}
+
+.chip:hover {
+  border-color: var(--ink);
+}
+
+.chipActive {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.customPart {
+  display: flex;
+  gap: var(--gap-2);
+  margin-top: var(--gap-3);
+}
+
+.customInput {
+  flex: 1;
+  font-size: var(--text-dense);
+  padding: 4px var(--gap-3);
+}

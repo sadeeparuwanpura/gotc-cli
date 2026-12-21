@@ -15,6 +15,7 @@ import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
 import { OrderStatusPill, orderStatusColour } from '../../components/StatusPill';
 import { formatDate, plural } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
+import { SETUP_MODE_DETAIL, SETUP_MODE_LABEL } from '../../lib/setupMode';
 import { ORDER_STATUSES, type OrderListItem, type OrderStatus } from '../../api/types';
 import { orderDeleteWarning } from './orderCopy';
 import styles from './OrderRegister.module.css';
@@ -185,6 +186,15 @@ export function OrderRegister(): JSX.Element {
                     title={`Built from the data entered so far — ${plural(order.incompleteOperationCount ?? 0, 'operation')} not complete when it was made`}
                   >
                     partial
+                  </span>
+                ) : null}
+                {/* CR-GOTC-04 R2 — what the order was made for. Older orders carry no mode. */}
+                {order.setupMode ? (
+                  <span
+                    className={styles.mode}
+                    title={`${SETUP_MODE_LABEL[order.setupMode]} — ${SETUP_MODE_DETAIL[order.setupMode]}`}
+                  >
+                    {SETUP_MODE_LABEL[order.setupMode].toLowerCase()}
                   </span>
                 ) : null}
               </td>

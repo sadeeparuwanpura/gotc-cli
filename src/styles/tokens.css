@@ -132,6 +132,9 @@
   --sidebar-w: 212px;
   --min-app-w: 1180px;
 
+  /* A free-text box that holds a few lines of instructions (CR-GOTC-04 R3). */
+  --textarea-notes-h: 96px;
+
   /* rows */
   --row-h: 38px;
   --row-h-lib: 40px;

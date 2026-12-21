@@ -113,7 +113,8 @@ marked `data-print="hide"` along with the shell, and lets `thead` repeat across 
 sheet components drop their border, fixed width and padding on paper so the page flows onto
 the sheet.
 
-Three documents print: the operation breakdown (`/garments/:id/breakdown`), the cone order
+Three documents print: the operation breakdown (`/garments/:id/breakdown`, with
+`?mode=sample-room` or `?mode=production-line` since CR-GOTC-04), the cone order
 (`/orders/:id`) and the register (`/orders/print`, which prints the register's current filter).
 
 ---
@@ -126,5 +127,13 @@ position, and a new Machine setup section on the garment screen (Sample room / P
 line) shows the cones to mount before sewing — a pure function of the calculation, no metres.
 See `NOTES.md`'s "CR-GOTC-01" section for the detail, including the one `Math.ceil` the client
 used to do on a cone count and no longer does.
+
+## CR-GOTC-04
+
+"Operation breakdown" and "Create thread cone order" each ask *sample room or production
+line?* before they generate; a garment's fabrics can be added, re-parted and removed after it
+is created; a "Threads matching requirements" box sits between Fabrics and Operations and
+prints on both documents; and the operations legend shows only the machine types the style
+uses. See `NOTES.md`'s "CR-GOTC-04" section.
 
 See `NOTES.md` for decisions taken and anything deliberately left out of phase 1.

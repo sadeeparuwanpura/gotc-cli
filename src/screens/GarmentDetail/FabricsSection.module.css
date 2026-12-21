@@ -1,0 +1,70 @@
+/* CR-GOTC-04 R4 — fabrics on an existing style. The row actions match the fabric library's. */
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: var(--gap-5);
+  align-items: start;
+}
+
+.fabricName {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.fabricNote {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  margin-top: var(--gap-1);
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--gap-5);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.action {
+  font-size: var(--text-body);
+  color: var(--accent);
+  padding: 0;
+}
+
+.action:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* An action that cannot run greys out rather than disappearing. */
+.actionLocked {
+  color: var(--ink-faint);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-5);
+  margin-top: var(--gap-5);
+}
+
+.footerNote {
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+}
+
+/* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .rowActions {
+    justify-content: flex-start;
+  }
+
+  .action {
+    min-height: var(--tap-target);
+  }
+}

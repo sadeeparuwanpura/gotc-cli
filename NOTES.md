@@ -309,3 +309,47 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-03. On this sid
   on the order, "PARTIAL · n OF m OPERATIONS INCOMPLETE" in the sheet head, a printed NOT YET ON
   THIS ORDER block, and a `partial` chip on the register.
 - **A no-colour order line prints "—"** in the COLOUR column rather than a blank cell.
+
+---
+
+## CR-GOTC-04 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-04. On this side:
+
+- **R1/R2 — each button asks before it generates.** "Operation breakdown" and "Create thread
+  cone order" open an inline panel under the sub-header (`BreakdownOptions`, `OrderOptions`,
+  sharing `DocumentOptions.module.css`) — a panel, not a modal, like the import panel and the
+  delete confirmation. Opening one closes the other and scrolls to the top, where it sits.
+- **Every figure on those cards is the server's.** The breakdown cards read the machines and
+  cones to mount from `calculation.machineSetup`; the order cards each fetch
+  `GET .../calculation?setupMode=…` (the sample room card with its `quantity`), under the
+  garment's calculation key so any edit that moves a number refreshes them. A card shows the
+  cones per thread it would buy, so the two orders can be compared before either exists.
+- **The breakdown sheet is one route with two versions**: `?mode=sample-room` |
+  `?mode=production-line`, anything else (including the old address) being the sample room
+  sheet it always was (`lib/setupMode.ts`). A switch in the desk chrome changes it in place
+  (`SheetDesk` gained an `extra` slot). The production line version adds a MACHINES column;
+  both gained a MACHINES block (per machine type) and the threads to mount on each machine,
+  not just the count.
+- **The Sample room / Production line toggle is now one component**, `SetupModeSwitch`, used
+  by the Machine setup section and the breakdown sheet, so both say the same thing. Its CSS
+  moved out of `MachineSetup.module.css` unchanged.
+- **The order sheet prints its mode** in the head and the footer, a MACHINES column on a
+  production line order, and the frozen threads matching requirements. The register carries
+  a grey `sample room` / `production line` chip beside the code; an order made before
+  CR-GOTC-04 has neither.
+- **R3** — `ThreadMatching.tsx`: empty → "+ Add requirements"; editing → textarea, Save /
+  Cancel and a character count against the server's 2,000; saved → the text (line breaks
+  kept) with Edit and Delete. Delete asks once (`ConfirmDelete`) and says that orders already
+  made keep their copy. Gated by `info`. New garment has the same box, optional. The section
+  rail gained "Thread matching" between Fabrics and Operations.
+- **R4** — `FabricsSection.tsx` replaced the read-only fabrics table: "+ Add fabric", "Edit
+  parts" and "Remove" per row, gated by **`fabrics`** (the permission the Roles screen
+  describes as "library CRUD and part assignment"), not `info`. The fabric select offers only
+  fabrics not already on the style; Remove greys out on the last fabric.
+- **The parts chips are one component**, `PartPicker`, shared with New garment. It reports
+  each change as a single patch: adding a typed part must move it into `parts` *and* empty the
+  draft in one update — two separate updates each spread the same stale row, and the second
+  silently threw the new part away (caught in browser QA before it shipped).
+- **R5** — the legend beside the operations heading is `calculation.machineTypesUsed`, not the
+  machine-type library. The machine select on each operation still offers the whole library.

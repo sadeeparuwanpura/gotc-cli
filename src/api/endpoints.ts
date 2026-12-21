@@ -10,6 +10,7 @@ import type {
   ImportMode,
   ImportReport,
   ImportRowInput,
+  MachineSetupMode,
   MachineTypeDTO,
   MachineTypeListResponse,
   NextStyleNumberResponse,
@@ -224,8 +225,12 @@ export interface GarmentInput {
   sizeRange?: string;
   status?: string;
   description?: string;
+  /** CR-GOTC-04 R3 — `''` deletes it. */
+  threadMatchingRequirements?: string;
   copyOperationsFrom?: string;
 }
+
+export type GarmentFabricInput = { fabricId: string; parts: string[] };
 
 export const createGarment = (input: GarmentInput): Promise<CreatedGarmentDTO> =>
   api.post<CreatedGarmentDTO>('/garments', input);
@@ -235,6 +240,13 @@ export const updateGarment = (
   id: string,
   input: Partial<Omit<GarmentInput, 'copyOperationsFrom' | 'status'>>
 ): Promise<GarmentDTO> => api.patch<GarmentDTO>(`/garments/${id}`, input);
+
+/**
+ * CR-GOTC-04 R4 — the style's whole fabric list, replacing the one it has. Gated by `fabrics`
+ * ("library CRUD and part assignment"), not `info`, so it has its own route.
+ */
+export const setGarmentFabrics = (id: string, fabrics: GarmentFabricInput[]): Promise<GarmentDTO> =>
+  api.patch<GarmentDTO>(`/garments/${id}/fabrics`, { fabrics });
 
 export const approveGarment = (id: string): Promise<GarmentDTO> =>
   api.post<GarmentDTO>(`/garments/${id}/approve`);
@@ -251,6 +263,8 @@ export interface CalculationPreview {
   quantity?: number;
   wastagePercent?: number;
   roundingMode?: RoundingMode;
+  /** CR-GOTC-04 R2 — the cone order a sample room or production line order would make. */
+  setupMode?: MachineSetupMode;
 }
 
 export const fetchCalculation = (
@@ -359,6 +373,8 @@ export const createOrder = (input: {
   quantity?: number;
   wastagePercent?: number;
   roundingMode?: RoundingMode;
+  /** CR-GOTC-04 R2 — the sample room or the production line. */
+  setupMode?: MachineSetupMode;
 }): Promise<OrderDTO> => api.post<OrderDTO>('/orders', input);
 
 export const submitOrder = (id: string): Promise<OrderDTO> =>
