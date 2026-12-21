@@ -353,3 +353,14 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-04. On this sid
   silently threw the new part away (caught in browser QA before it shipped).
 - **R5** — the legend beside the operations heading is `calculation.machineTypesUsed`, not the
   machine-type library. The machine select on each operation still offers the whole library.
+- **R2, revised 21 Dec — Production thread requirement.** The factory asked for the Thread
+  requirement section to be replaced by a production line one. Every fetch under
+  `queryKeys.garmentCalculation(id)` now sends `setupMode: GARMENT_SCREEN_MODE`
+  (`PRODUCTION_LINE`, `lib/setupMode.ts`) — the garment screen, the breakdown sheet (which
+  shares that cache entry, so it must send the same query) and the new-garment estimate. The
+  section is titled "Production thread requirement" (so is its rail link), says which rule it
+  uses, and gained a **Cones to mount** column: each thread's cones to thread every operation's
+  machines, shown for every thread rather than only in the working line where it wins, totalled
+  from the server's production-line machine setup. "Cones to order" says "— production line".
+  The order panel's production line card now shows the screen's own figures instead of a second
+  request. Machine setup's note under each table says which order counts it as a minimum.

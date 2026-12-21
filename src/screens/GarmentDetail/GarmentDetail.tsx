@@ -26,6 +26,7 @@ import { Card, CardBody, SectionHead } from '../../components/Screen';
 import { GarmentStatusPill } from '../../components/StatusPill';
 import { describeCascade, formatDate } from '../../lib/format';
 import { noticeState, useRouteNotice } from '../../lib/notice';
+import { GARMENT_SCREEN_MODE } from '../../lib/setupMode';
 import { BreakdownOptions } from './BreakdownOptions';
 import { FabricsSection } from './FabricsSection';
 import { MachineSetup } from './MachineSetup';
@@ -72,7 +73,7 @@ export function GarmentDetail(): JSX.Element {
   });
   const calculation = useQuery({
     queryKey: queryKeys.garmentCalculation(id),
-    queryFn: ({ signal }) => fetchCalculation(id, {}, signal),
+    queryFn: ({ signal }) => fetchCalculation(id, { setupMode: GARMENT_SCREEN_MODE }, signal),
     enabled: id !== ''
   });
   const operations = useQuery({
@@ -320,7 +321,7 @@ export function GarmentDetail(): JSX.Element {
 
         <div className={styles.summary}>
           <div className={styles.conePanel}>
-            <div className={styles.coneLabel}>Cones to order</div>
+            <div className={styles.coneLabel}>Cones to order — production line</div>
             <div className={styles.coneFigure}>
               <span className={styles.coneValue}>
                 <Num value={figures.totalCones} flash />
@@ -385,7 +386,7 @@ export function GarmentDetail(): JSX.Element {
               ['Thread matching', 'thread-matching', null],
               ['Operations', 'operations', figures.operationCount],
               ['Machine setup', 'machine-setup', null],
-              ['Thread requirement', 'thread-requirement', figures.threadCount]
+              ['Production thread requirement', 'thread-requirement', figures.threadCount]
             ].map(([label, anchor, count]) => (
               <button
                 key={anchor as string}

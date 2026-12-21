@@ -79,15 +79,30 @@ export function ThreadRequirement({
     setExpanded(next);
   }
 
+  /**
+   * CR-GOTC-04 R2 (21 Dec) — this is the production thread requirement: the calculation arrives
+   * in PRODUCTION_LINE mode, so each thread's floor is the cones to thread every operation's own
+   * machines. The Cones to mount column shows that floor for every thread, not only where it
+   * wins, and its total is the production-line machine setup's — the server's figure.
+   */
+  const mode = calculation.setupMode ?? 'SAMPLE_ROOM';
+  const setup = calculation.machineSetup ?? null;
+  const mountTotal = setup ? (mode === 'PRODUCTION_LINE' ? setup.productionLine : setup.sampleRoom).totalCones : null;
+  const modeHint =
+    mode === 'PRODUCTION_LINE'
+      ? 'Production line — machines per operation, every machine threaded at once'
+      : 'Sample room — one machine of each type';
+
   return (
     <section id="thread-requirement">
       <SectionHead
         title={
           <>
-            Thread requirement <span className="mono">{calculation.threadCount}</span>
+            {mode === 'PRODUCTION_LINE' ? 'Production thread requirement' : 'Thread requirement'}{' '}
+            <span className="mono">{calculation.threadCount}</span>
           </>
         }
-        hint={infoGate.can ? undefined : infoGate.hint}
+        hint={infoGate.can ? modeHint : `${infoGate.hint} · ${modeHint}`}
       />
 
       <div className={styles.assumptions}>
@@ -143,6 +158,7 @@ export function ThreadRequirement({
             <th className={styles.right}>m / order</th>
             <th className={styles.right}>+ wastage</th>
             <th className={styles.right}>Cone yield m</th>
+            <th className={styles.right}>Cones to mount</th>
             <th className={styles.right}>Cones</th>
           </tr>
         </thead>
@@ -205,6 +221,16 @@ export function ThreadRequirement({
                     />
                   </div>
                 </td>
+                <td
+                  className={`${styles.right} mono`}
+                  title={
+                    mode === 'PRODUCTION_LINE'
+                      ? 'Cones standing on the line at once — one per position, on every operation’s machines'
+                      : 'Cones standing in the sample room at once — one per position, one machine of each type'
+                  }
+                >
+                  <Num value={thread.threadingCones} flash />
+                </td>
                 <td className={styles.right}>
                   <span className={styles.cones}>
                     <Num value={thread.cones} flash />
@@ -213,7 +239,7 @@ export function ThreadRequirement({
               </tr>
 
               <tr className={styles.workingRow}>
-                <td colSpan={7}>
+                <td colSpan={8}>
                   {coneWorking(
                     thread.metresWithWastage,
                     thread.coneYieldM,
@@ -227,7 +253,7 @@ export function ThreadRequirement({
 
               {expanded.has(key) ? (
                 <tr className={styles.consumerRow}>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className={styles.consumers}>
                       {thread.consumers.map((consumer, index) => (
                         <div
@@ -261,6 +287,9 @@ export function ThreadRequirement({
               <Num value={calculation.totalMetres} flash />
             </td>
             <td className={`${styles.right} ${styles.totalUnit}`}>cones</td>
+            <td className={`${styles.right} mono`}>
+              <Num value={mountTotal} flash />
+            </td>
             <td className={styles.right}>
               <span className={styles.cones}>
                 <Num value={calculation.totalCones} flash />

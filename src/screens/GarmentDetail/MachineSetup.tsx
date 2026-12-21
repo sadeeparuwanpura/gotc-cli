@@ -278,11 +278,12 @@ export function MachineSetup({
         )}
       </div>
 
-      {mode === 'SAMPLE_ROOM' ? (
-        <div className={styles.note}>
-          These are the cones GOTC already counts as the minimum on the cone order, listed by machine.
-        </div>
-      ) : null}
+      {/* CR-GOTC-04 — each mode is the minimum of its own cone order. */}
+      <div className={styles.note}>
+        {mode === 'SAMPLE_ROOM'
+          ? 'These are the cones a sample room order counts as its minimum, listed by machine.'
+          : 'These are the cones the production thread requirement counts as its minimum — its Cones to mount column, listed by operation.'}
+      </div>
     </section>
   );
 }

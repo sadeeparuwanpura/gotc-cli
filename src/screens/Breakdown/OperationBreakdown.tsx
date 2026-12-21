@@ -6,7 +6,12 @@ import { queryKeys } from '../../api/queryKeys';
 import { SetupModeSwitch } from '../../components/SetupModeSwitch';
 import { Sheet, SheetDesk, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
 import { formatDateUpper, formatNumber, zeroPad } from '../../lib/format';
-import { SETUP_MODE_LABEL, SETUP_MODE_SLUG, setupModeFromSlug } from '../../lib/setupMode';
+import {
+  GARMENT_SCREEN_MODE,
+  SETUP_MODE_LABEL,
+  SETUP_MODE_SLUG,
+  setupModeFromSlug
+} from '../../lib/setupMode';
 import type { MachineSetupItem, OperationDTO } from '../../api/types';
 
 /** `NEEDLE 2 × 160 GRAMAX WHITE` — what one position needs mounted, in the sheet's capitals. */
@@ -47,7 +52,8 @@ export function OperationBreakdown(): JSX.Element {
   });
   const calculation = useQuery({
     queryKey: queryKeys.garmentCalculation(id),
-    queryFn: ({ signal }) => fetchCalculation(id, {}, signal),
+    // Same query as the garment screen's — the two share this cache entry.
+    queryFn: ({ signal }) => fetchCalculation(id, { setupMode: GARMENT_SCREEN_MODE }, signal),
     enabled: id !== ''
   });
 

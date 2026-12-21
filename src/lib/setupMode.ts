@@ -18,6 +18,14 @@ export const SETUP_MODE_DETAIL: Readonly<Record<MachineSetupMode, string>> = {
   PRODUCTION_LINE: 'machines per operation'
 };
 
+/**
+ * CR-GOTC-04 R2 (21 Dec) — the garment screen's own figures are the **production thread
+ * requirement**: "Cones to order", the Production thread requirement table, and the library's
+ * cone column on the server. Every fetch under `queryKeys.garmentCalculation(id)` asks for this
+ * mode — the breakdown sheet shares that cache entry, so the two must send the same query.
+ */
+export const GARMENT_SCREEN_MODE: MachineSetupMode = 'PRODUCTION_LINE';
+
 /** The breakdown sheet's address: `/garments/:id/breakdown?mode=production-line`. */
 export const SETUP_MODE_SLUG: Readonly<Record<MachineSetupMode, string>> = {
   SAMPLE_ROOM: 'sample-room',

@@ -83,9 +83,16 @@ export function OrderOptions({ garment, calculation, gate, onClose, onError }: O
     enabled: piecesValid,
     placeholderData: keepPreviousData
   });
+  /*
+   * The garment screen's own figures are the production thread requirement (CR-GOTC-04 R2,
+   * 21 Dec), so the production line card shows exactly the "Cones to order" above it. Only a
+   * server too old to honour `setupMode` sends something else, and then the card asks itself.
+   */
+  const screenIsLine = calculation.setupMode === 'PRODUCTION_LINE';
   const linePreview = useQuery({
     queryKey: [...queryKeys.garmentCalculation(garment.id), 'order', 'PRODUCTION_LINE'],
-    queryFn: ({ signal }) => fetchCalculation(garment.id, { setupMode: 'PRODUCTION_LINE' }, signal)
+    queryFn: ({ signal }) => fetchCalculation(garment.id, { setupMode: 'PRODUCTION_LINE' }, signal),
+    enabled: !screenIsLine
   });
 
   const create = useMutation({
@@ -171,7 +178,7 @@ export function OrderOptions({ garment, calculation, gate, onClose, onError }: O
             </span>
             <span>pcs</span>
           </div>
-          <Preview preview={linePreview.data} />
+          <Preview preview={screenIsLine ? calculation : linePreview.data} />
           <Button
             variant="ink"
             onClick={() => create.mutate('PRODUCTION_LINE')}

@@ -17,6 +17,7 @@ import { Field, fieldStyles } from '../../components/Field';
 import { Num } from '../../components/Num';
 import { PartPicker } from '../../components/PartPicker';
 import { noticeState } from '../../lib/notice';
+import { GARMENT_SCREEN_MODE } from '../../lib/setupMode';
 import { GARMENT_STATUSES, type GarmentStatus } from '../../api/types';
 import styles from './NewGarment.module.css';
 
@@ -76,9 +77,11 @@ export function NewGarment(): JSX.Element {
   const source = copySources.find((garment) => garment.id === copyFrom) ?? null;
 
   // The estimate reuses the server's preview parameters — no arithmetic in the browser.
+  // The production thread requirement, as the new style's garment screen will show it.
   const estimate = useQuery({
     queryKey: [...queryKeys.garmentCalculation(copyFrom), 'estimate', orderQuantity],
-    queryFn: ({ signal }) => fetchCalculation(copyFrom, { quantity }, signal),
+    queryFn: ({ signal }) =>
+      fetchCalculation(copyFrom, { quantity, setupMode: GARMENT_SCREEN_MODE }, signal),
     enabled: startFromCopy && copyFrom !== '' && hasQuantity
   });
 
