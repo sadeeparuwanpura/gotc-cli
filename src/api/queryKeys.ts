@@ -33,5 +33,8 @@ export const queryKeys = {
   order: (id: string) => ['order', id] as const,
   /** CR-GOTC-02 R2 — derived from the orders, so any order mutation invalidates it too. */
   threadStock: (page = 1, search = '', limit = 25) => ['threadStock', page, search, limit] as const,
+  /** CR-GOTC-05 — under the same prefix, so every order mutation refreshes these tabs too. */
+  threadStockGroups: (by: string, page = 1, search = '', limit = 25) =>
+    ['threadStock', 'groups', by, page, search, limit] as const,
   allThreadStock: ['threadStock'] as const
 };

@@ -734,6 +734,48 @@ export interface ThreadStockResponse extends Paginated<ThreadStockRow> {
   totals: ThreadStockTotals;
 }
 
+/** CR-GOTC-05 — the thread stock's other tabs: the same order lines, grouped another way. */
+export const THREAD_STOCK_GROUPINGS = ['colour', 'style', 'order'] as const;
+export type ThreadStockGrouping = (typeof THREAD_STOCK_GROUPINGS)[number];
+
+/** One bought order line with its thread on it, so a mixed group can name and count each line. */
+export interface ThreadStockLineDTO extends ThreadStockOrderRef {
+  /** `${threadId}|${colour}` — the line's row on the By thread tab. */
+  key: string;
+  threadId: string;
+  brand: string;
+  ticket: number;
+  composition: string;
+  colour: string;
+  coneYieldM: number;
+}
+
+export interface ThreadStockGroupDTO {
+  /** The colour (`''` = none yet), the garment id, or the order id. */
+  key: string;
+  /** `WHITE` · `STY-4471` · `TCO-0154`. `''` for the no-colour group. */
+  label: string;
+  /** `''` · the garment name · `STY-4471 · Men's Crew Neck T-Shirt`. */
+  detail: string;
+  /** By order only. */
+  status: OrderStatus | null;
+  threadCount: number;
+  orderCount: number;
+  conesOrdered: number;
+  conesInProduction: number;
+  conesUsed: number;
+  conesAvailable: number;
+  metresAvailable: number;
+  lastOrderedAt: string;
+  /** Newest order first. */
+  lines: ThreadStockLineDTO[];
+}
+
+export interface ThreadStockGroupResponse extends Paginated<ThreadStockGroupDTO> {
+  by: ThreadStockGrouping;
+  totals: ThreadStockTotals;
+}
+
 // --- errors -----------------------------------------------------------------
 
 export const ERROR_CODES = [

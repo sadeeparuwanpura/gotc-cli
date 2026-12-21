@@ -36,6 +36,36 @@
   margin-top: 5px;
 }
 
+/* CR-GOTC-05 — By thread / colour / style / order. Read like the order register's status chips. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.tab {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 4px var(--gap-3);
+  font-size: var(--text-dense);
+  background: var(--paper);
+}
+
+.tab:hover {
+  border-color: var(--ink);
+}
+
+.tabActive {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+/* The search keeps to the right of the tabs, as on the order register. */
+.search {
+  margin-left: auto;
+}
+
 /* The figure the register exists for. */
 .available {
   color: var(--ok);
@@ -120,6 +150,17 @@
 }
 
 /* --- responsive -------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .tab {
+    min-height: var(--tap-target);
+    flex: 1 1 auto;
+  }
+
+  .search {
+    margin-left: 0;
+  }
+}
 
 @media (max-width: 900px) {
   .stats {

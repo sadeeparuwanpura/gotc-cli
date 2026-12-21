@@ -28,6 +28,8 @@ import type {
   TexCountListResponse,
   ThreadDTO,
   ThreadListResponse,
+  ThreadStockGroupResponse,
+  ThreadStockGrouping,
   ThreadStockResponse,
   UserListItem,
   UserListResponse
@@ -423,6 +425,14 @@ export const fetchThreadStock = (
   signal?: AbortSignal
 ): Promise<ThreadStockResponse> =>
   api.get<ThreadStockResponse>(`/thread-stock${query({ ...params })}`, signal);
+
+/** CR-GOTC-05 — the same register by colour, style or order. */
+export const fetchThreadStockGroups = (
+  by: ThreadStockGrouping,
+  params: ListParams = {},
+  signal?: AbortSignal
+): Promise<ThreadStockGroupResponse> =>
+  api.get<ThreadStockGroupResponse>(`/thread-stock/groups${query({ by, ...params })}`, signal);
 
 // --- PLM import and export (CR-GOTC-02 R3) -------------------------------------
 

@@ -364,3 +364,27 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-04. On this sid
   from the server's production-line machine setup. "Cones to order" says "— production line".
   The order panel's production line card now shows the screen's own figures instead of a second
   request. Machine setup's note under each table says which order counts it as a minimum.
+
+---
+
+## CR-GOTC-05 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-05. On this side:
+
+- **Four tabs on Thread stock** — By thread (the register as it was), By colour, By style, By
+  order — styled like the order register's status chips and sitting where they do, left of the
+  search. The tab is in the address (`?view=colour`, `screens/ThreadStock/stockView.ts`), so
+  Back, a shared link and the printed data sheet keep it. The search carries across tabs.
+- **The stats strip reads the active tab's totals**, which the server makes equal on every tab.
+- **`StockGroups.tsx` is the grouped table**: a group row (a colour; a style linking to its
+  garment; an order linking to its sheet, with its status in place of the Orders count) opens
+  onto its lines. The column a grouping makes redundant is left out of its lines — a colour's
+  lines do not repeat the colour, an order's lines do not repeat the order.
+- **Counting moved to `LineCount.tsx`** — `useLineCount` plus the `CountFigures` / `CountAction`
+  cells — so the By thread table and every grouped table count a line through the same code.
+  One count is open at a time across the screen, as before; the By thread table's columns and
+  copy did not change.
+- **A grouped tab never shows another grouping's rows while loading**: its placeholder is the
+  previous page only when that page was the same grouping.
+- **The data sheet prints the tab**: one row per group with its lines as
+  `120 EPIC WHITE TCO-0154 · 6 · running`, minus what the grouping already says.
