@@ -452,6 +452,7 @@ export function GarmentDetail(): JSX.Element {
               machineTypes={machineTypes.data?.items ?? []}
               machineTypesUsed={figures.machineTypesUsed}
               threads={threads.data?.items ?? []}
+              fabricParts={record.fabrics.flatMap((fabric) => fabric.parts)}
               machineChangeovers={figures.machineChangeovers}
               gate={operationsGate}
               expandedIds={expandedIds}

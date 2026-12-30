@@ -16,9 +16,13 @@ import { Button } from '../../components/Button';
 import { MachineLegend } from '../../components/MachineToken';
 import { EmptyState, SectionHead } from '../../components/Screen';
 import type { MachineTypeDTO, MachineTypeToken, OperationDTO, ThreadDTO } from '../../api/types';
+import { sectionHeading } from '../../lib/bodyParts';
+import { threadName } from '../../lib/format';
 import { ImportOperations } from './ImportOperations';
 import { OperationRow } from './OperationRow';
 import styles from './Operations.module.css';
+
+const BODY_PART_LIST = 'operation-body-parts';
 
 interface OperationsSectionProps {
   garmentId: string;
@@ -28,6 +32,8 @@ interface OperationsSectionProps {
   /** CR-GOTC-04 R5 — what the legend shows: only the machine types this style uses. */
   machineTypesUsed: MachineTypeToken[];
   threads: ThreadDTO[];
+  /** CR-GOTC-06 — the parts the style's fabrics are cut for, offered as body parts. */
+  fabricParts: string[];
   machineChangeovers: number;
   gate: PermissionGate;
   expandedIds: Set<string>;
@@ -42,6 +48,7 @@ export function OperationsSection({
   machineTypes,
   machineTypesUsed,
   threads,
+  fabricParts,
   machineChangeovers,
   gate,
   expandedIds,
@@ -93,6 +100,7 @@ export function OperationsSection({
         seamLengthCm?: number;
         notes?: string;
         colourCode?: string;
+        section?: string;
       };
     }) => updateOperation(input.id, input.patch),
     onSuccess: invalidate,
@@ -153,6 +161,15 @@ export function OperationsSection({
     const target = ids[to];
     if (target) moveTo(operationId, target);
   }
+
+  /** Parts already used on this style first, then its fabrics' parts — typing another is fine. */
+  const bodyParts = [
+    ...new Set(
+      [...operations.map((operation) => operation.section ?? ''), ...fabricParts]
+        .map((part) => part.trim().toUpperCase())
+        .filter(Boolean)
+    )
+  ];
 
   const addButton = (
     <Button
@@ -238,9 +255,15 @@ export function OperationsSection({
         </div>
       ) : (
         <div className="scrollX">
+          <datalist id={BODY_PART_LIST}>
+            {bodyParts.map((part) => (
+              <option key={part} value={part} />
+            ))}
+          </datalist>
           <table className={styles.table}>
           <colgroup>
             <col className={styles.colSeq} />
+            <col className={styles.colBodyPart} />
             <col className={styles.colName} />
             <col className={styles.colMachine} />
             <col className={styles.colSeam} />
@@ -251,6 +274,7 @@ export function OperationsSection({
           <thead>
             <tr>
               <th>#</th>
+              <th>Body part</th>
               <th>Operation</th>
               <th>Machine type</th>
               <th className={styles.thRight}>Seam cm</th>
@@ -261,15 +285,13 @@ export function OperationsSection({
           </thead>
           <tbody>
             {operations.map((operation, index) => {
-              // CR-GOTC-02 R3 — a PLM section heading above the first operation of each section.
-              const section = operation.section ?? '';
-              const previous = index > 0 ? (operations[index - 1]?.section ?? '') : null;
-              const heading = section !== '' && section !== previous;
+              // CR-GOTC-02 R3 — a body part heading above the first operation of each.
+              const heading = sectionHeading(operations, index);
               return (
                 <Fragment key={operation.id}>
                   {heading ? (
                     <tr className={styles.sectionRow}>
-                      <td colSpan={7}>{section}</td>
+                      <td colSpan={8}>{heading}</td>
                     </tr>
                   ) : null}
                   <OperationRow
@@ -277,6 +299,7 @@ export function OperationsSection({
                     machineTypes={machineTypes}
                     threads={threads}
                     gate={gate}
+                    bodyPartListId={BODY_PART_LIST}
                     expanded={expandedIds.has(operation.id)}
                     flashing={flashId === operation.id}
                     dragging={dragId === operation.id}
@@ -289,7 +312,7 @@ export function OperationsSection({
                       void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
                       assign.mutate({ id: operation.id, body: { positionId, threadId: thread.id } });
                       onNotice(
-                        `${thread.ticket} ${thread.brand} added to the thread library and assigned.`
+                        `${threadName(thread)} added to the thread library and assigned.`
                       );
                     }}
                     onDelete={() => remove.mutate(operation.id)}

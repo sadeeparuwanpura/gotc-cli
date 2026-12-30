@@ -40,6 +40,7 @@ Sign in with any seeded account; the password for all of them is `demo1234`:
 | `/garments/new` | New garment |
 | `/garments/:id` | Garment detail — the primary working screen |
 | `/garments/:id/breakdown` | Operation breakdown sheet (print) |
+| `/thread-summary` | Garment thread summary — every style's threads by body part, with Excel |
 | `/orders` | Cone order register |
 | `/orders/:id` | Cone order detail + the A4 sheet |
 | `/orders/print` | Printable order register |

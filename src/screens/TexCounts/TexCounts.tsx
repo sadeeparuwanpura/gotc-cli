@@ -70,6 +70,8 @@ export function TexCounts(): JSX.Element {
     void queryClient.invalidateQueries({ queryKey: queryKeys.allTexCounts });
     void queryClient.invalidateQueries({ queryKey: queryKeys.allThreads });
     void queryClient.invalidateQueries({ queryKey: queryKeys.allCalculations });
+    // The thread summary prints each thread's Tex.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
   }
 
   function closeForm(): void {
@@ -101,7 +103,7 @@ export function TexCounts(): JSX.Element {
       refresh();
     },
     onError: (caught: unknown) => {
-      // "Tex 27 is set on 120 Epic. Change those threads first."
+      // "Tex 27 is set on Epic 120. Change those threads first."
       setConfirming(null);
       setNotice(caught instanceof ApiError ? caught.message : 'The Tex count could not be removed.');
     }

@@ -162,7 +162,7 @@ export function StockGroups({ by, groups, showSkeleton, searching, count, gate }
                             <tr key={`${line.orderId}-${line.key}`}>
                               <td>
                                 <span className={tableStyles.strong}>
-                                  <span className="mono">{line.ticket}</span> {line.brand}
+                                  {line.brand} <span className="mono">{line.ticket}</span>
                                 </span>{' '}
                                 <span className={tableStyles.soft}>· {line.composition}</span>
                               </td>

@@ -208,7 +208,7 @@ export function ThreadStock(): JSX.Element {
                   <tr>
                     <td>
                       <span className={tableStyles.strong}>
-                        <span className="mono">{row.ticket}</span> {row.brand}
+                        {row.brand} <span className="mono">{row.ticket}</span>
                       </span>{' '}
                       <span className={tableStyles.soft}>· {row.composition}</span>
                     </td>

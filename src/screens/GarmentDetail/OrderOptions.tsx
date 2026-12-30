@@ -8,7 +8,7 @@ import type { PermissionGate } from '../../auth/usePermission';
 import { Button } from '../../components/Button';
 import { fieldStyles } from '../../components/Field';
 import { Num } from '../../components/Num';
-import { plural } from '../../lib/format';
+import { plural, threadName } from '../../lib/format';
 import { noticeState } from '../../lib/notice';
 import { SETUP_MODE_LABEL } from '../../lib/setupMode';
 import type { CalculationDTO, GarmentDTO, MachineSetupMode } from '../../api/types';
@@ -48,7 +48,7 @@ function Preview({ preview }: { preview: CalculationDTO | undefined }): JSX.Elem
         <div className={styles.lines}>
           {preview.threads.map((thread) => (
             <span key={thread.key} className={styles.lineChip}>
-              {thread.cones} × {thread.ticket} {thread.brand}
+              {thread.cones} × {threadName(thread)}
               {thread.colour ? ` ${thread.colour}` : ''}
             </span>
           ))}

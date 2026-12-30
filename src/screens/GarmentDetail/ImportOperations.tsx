@@ -88,6 +88,8 @@ export function parseOperationsSheet(sheet: SheetRow[]): ImportRowInput[] {
 
   dataRows.forEach((row, dataIndex) => {
     const sequence = cellAt(row, index, 'Seq');
+    // Absent on a template saved before CR-GOTC-06, which then reads as ''.
+    const section = cellAt(row, index, 'Body part');
     const name = cellAt(row, index, 'Operation');
     const machineType = cellAt(row, index, 'Machine type');
     const seamLengthCm = cellAt(row, index, 'Seam cm');
@@ -106,6 +108,7 @@ export function parseOperationsSheet(sheet: SheetRow[]): ImportRowInput[] {
 
     const blank =
       sequence === '' &&
+      section === '' &&
       name === '' &&
       machineType === '' &&
       seamLengthCm === '' &&
@@ -114,7 +117,17 @@ export function parseOperationsSheet(sheet: SheetRow[]): ImportRowInput[] {
       !hasPosition;
     if (blank) return;
 
-    rows.push({ row: dataIndex + 2, sequence, name, machineType, seamLengthCm, colourCode, notes, positions });
+    rows.push({
+      row: dataIndex + 2,
+      sequence,
+      section,
+      name,
+      machineType,
+      seamLengthCm,
+      colourCode,
+      notes,
+      positions
+    });
   });
 
   return rows;

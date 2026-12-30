@@ -21,6 +21,7 @@ import { Num } from '../../components/Num';
 import { DEFAULT_PAGE_SIZE, Pagination } from '../../components/Pagination';
 import { FootNote, Screen, ScreenHeader } from '../../components/Screen';
 import type { ThreadDTO } from '../../api/types';
+import { threadName } from '../../lib/format';
 import listStyles from '../../components/ListFilter.module.css';
 import styles from './ThreadLibrary.module.css';
 
@@ -112,8 +113,8 @@ export function ThreadLibrary(): JSX.Element {
     onSuccess: (thread, variables) => {
       setNotice(
         variables.id === null
-          ? `${thread.ticket} ${thread.brand} added to the thread library.`
-          : `${thread.ticket} ${thread.brand} updated.`
+          ? `${threadName(thread)} added to the thread library.`
+          : `${threadName(thread)} updated.`
       );
       closeForm();
       refresh();
@@ -127,7 +128,7 @@ export function ThreadLibrary(): JSX.Element {
     mutationFn: (thread: ThreadDTO) => deleteThread(thread.id),
     onSuccess: (_result, thread) => {
       setConfirming(null);
-      setNotice(`${thread.ticket} ${thread.brand} removed from the library.`);
+      setNotice(`${threadName(thread)} removed from the library.`);
       refresh();
     },
     onError: (caught: unknown) => {
@@ -217,7 +218,7 @@ export function ThreadLibrary(): JSX.Element {
 
       {draft ? (
         <FormPanel
-          title={editing ? `Edit thread — ${editing.ticket} ${editing.brand}` : 'New thread'}
+          title={editing ? `Edit thread — ${threadName(editing)}` : 'New thread'}
           error={error}
           actions={
             <>
@@ -298,7 +299,7 @@ export function ThreadLibrary(): JSX.Element {
 
       {confirming ? (
         <ConfirmDelete
-          title={`Delete ${confirming.ticket} ${confirming.brand} · ${confirming.composition} from the thread library?`}
+          title={`Delete ${threadName(confirming)} · ${confirming.composition} from the thread library?`}
           confirmLabel="Delete thread"
           pending={remove.isPending}
           onConfirm={() => remove.mutate(confirming)}

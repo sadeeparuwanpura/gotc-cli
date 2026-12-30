@@ -60,24 +60,31 @@
  * Colour code was added as a seventh column and had to come out of the others rather than out
  * of the container. Machine, seam and actions each gave up a little; Operation keeps the
  * largest share, because it is the field that was too narrow to type in before.
+ *
+ * Body part (CR-GOTC-06) is the eighth, paid for the same way: every column gave up a little, so
+ * Thread still shows its first thread whole on a 1366px laptop. Its cell drops most of its own
+ * padding, because a body part is one short word (the group heading spells a long one out).
  */
 .colSeq {
   width: 48px;
 }
+.colBodyPart {
+  width: 96px;
+}
 .colName {
-  width: 28%;
+  width: 23%;
 }
 .colMachine {
-  width: 162px;
+  width: 150px;
 }
 .colSeam {
-  width: 76px;
+  width: 72px;
 }
 .colThread {
   width: auto;
 }
 .colCode {
-  width: 104px;
+  width: 92px;
 }
 .colActions {
   width: 72px;
@@ -193,6 +200,42 @@
 }
 
 .nameInput::placeholder {
+  color: var(--ink-faint);
+}
+
+/* --- body part cell ---------------------------------------------------- */
+
+/* A word, so the UI face; capitals, as the PLM's headings and the printed summary have it. */
+.bodyPartInput {
+  width: 100%;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: var(--text-dense);
+  padding: 4px var(--gap-2);
+  border-radius: var(--radius-small);
+}
+
+/* Chrome keeps room for a suggestions arrow even while it is hidden; typing or ↓ opens the list. */
+.bodyPartInput::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+@media (min-width: 701px) {
+  .table tbody .bodyPartCell {
+    padding: 0 var(--gap-1);
+  }
+}
+
+.bodyPartInput:hover:not(:disabled),
+.bodyPartInput:focus {
+  border-color: var(--line);
+  background: var(--paper);
+}
+
+.bodyPartInput::placeholder {
+  text-transform: none;
   color: var(--ink-faint);
 }
 
@@ -586,17 +629,20 @@
    * rarely more than five characters, and seam and the two icon buttons were padded. Operation
    * gives up the least, because it is the field that was too narrow to type in before.
    */
+  .colBodyPart {
+    width: 82px;
+  }
   .colName {
-    width: 26%;
+    width: 22%;
   }
   .colMachine {
-    width: 128px;
+    width: 124px;
   }
   .colSeam {
-    width: 68px;
+    width: 62px;
   }
   .colCode {
-    width: 84px;
+    width: 78px;
   }
   .colActions {
     width: 68px;

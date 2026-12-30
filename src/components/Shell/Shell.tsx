@@ -100,6 +100,13 @@ export function Shell(): JSX.Element {
           matches: ['/garments']
         },
         {
+          // One row per style, so it carries the garments' own count.
+          label: 'Garment thread summary',
+          path: '/thread-summary',
+          count: garments.data?.total ?? null,
+          matches: ['/thread-summary']
+        },
+        {
           label: 'Cone orders',
           path: '/orders',
           count: orders.data?.total ?? null,

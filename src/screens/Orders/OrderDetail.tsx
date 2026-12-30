@@ -20,6 +20,7 @@ import { ConfirmDelete } from '../../components/ConfirmDelete';
 import { DataTable, tableStyles } from '../../components/DataTable';
 import { FormPanel, fieldStyles } from '../../components/Field';
 import { Notice } from '../../components/Notice';
+import { bodyPartRows } from '../../lib/bodyParts';
 import { noticeState } from '../../lib/notice';
 import { orderDeleteWarning } from './orderCopy';
 import { Sheet, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
@@ -30,6 +31,7 @@ import {
   formatDateUpper,
   formatNumber,
   plural,
+  threadName,
   zeroPad
 } from '../../lib/format';
 import { useRouteNotice } from '../../lib/notice';
@@ -154,7 +156,7 @@ export function OrderDetail(): JSX.Element {
       const cones = Number(text);
       if (text === '' || !Number.isFinite(cones) || cones < 0) {
         setCountError(
-          `Enter the cones left for ${line.ticket} ${line.brand}${line.colour ? ` ${line.colour}` : ''} — 0 if none.`
+          `Enter the cones left for ${threadName(line)}${line.colour ? ` ${line.colour}` : ''} — 0 if none.`
         );
         return;
       }
@@ -379,7 +381,7 @@ export function OrderDetail(): JSX.Element {
                     return (
                       <tr key={key}>
                         <td className={tableStyles.strong}>
-                          {line.ticket} {line.brand}{' '}
+                          {threadName(line)}{' '}
                           <span className={tableStyles.soft}>· {line.composition}</span>
                         </td>
                         <td className={tableStyles.mono}>{line.colour || '—'}</td>
@@ -390,7 +392,7 @@ export function OrderDetail(): JSX.Element {
                           <input
                             className={`${fieldStyles.input} ${styles.countInput}`}
                             inputMode="decimal"
-                            aria-label={`Cones left of ${line.ticket} ${line.brand} ${line.colour}`}
+                            aria-label={`Cones left of ${threadName(line)} ${line.colour}`}
                             value={counts[key] ?? ''}
                             onChange={(event) => setCounts({ ...counts, [key]: event.target.value })}
                             onKeyDown={(event) => {
@@ -514,12 +516,14 @@ export function OrderDetail(): JSX.Element {
             <table className={`${sheetStyles.table} ${sheetStyles.dense}`}>
               <thead>
                 <tr>
+                  {/* CR-GOTC-06 R3 — the factory's format: the body part, then the thread that sews it. */}
+                  <th>BODY PART</th>
                   <th>THREAD</th>
-                  <th style={{ width: '90px' }}>TICKET</th>
-                  <th style={{ width: '70px' }}>TEX</th>
+                  <th style={{ width: '80px' }}>TICKET</th>
+                  <th style={{ width: '60px' }}>TEX</th>
                   <th>COMPOSITION</th>
                   <th style={{ width: '110px' }}>COLOUR</th>
-                  <th style={{ width: '150px' }} className={sheetStyles.right}>
+                  <th style={{ width: '120px' }} className={sheetStyles.right}>
                     TOTAL METRES
                   </th>
                   <th style={{ width: '90px' }} className={sheetStyles.right}>
@@ -533,21 +537,28 @@ export function OrderDetail(): JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {record.lines.map((line) => (
-                  <tr key={`${line.threadId}|${line.colour}`}>
+                {bodyPartRows(record.lines).map(({ line, bodyPart, metres, conesSpan }) => (
+                  <tr key={`${line.threadId}|${line.colour}|${bodyPart}`}>
+                    <td className={sheetStyles.strong}>{bodyPart || '—'}</td>
                     <td className={sheetStyles.strong}>{line.brand.toUpperCase()}</td>
                     <td className={sheetStyles.mono}>{line.ticket}</td>
                     <td className={sheetStyles.mono}>{line.tex ?? '—'}</td>
                     <td>{line.composition}</td>
                     <td>{line.colour || '—'}</td>
                     <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
-                      {formatNumber(line.metresWithWastage)}
+                      {formatNumber(metres)}
                     </td>
-                    <td className={`${sheetStyles.right} ${sheetStyles.mono} ${sheetStyles.strong}`}>
-                      {formatNumber(line.cones)}
-                    </td>
-                    {counted ? (
-                      <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
+                    {/* Bought once per thread and colour, whatever body parts it sews. */}
+                    {conesSpan > 0 ? (
+                      <td
+                        rowSpan={conesSpan}
+                        className={`${sheetStyles.right} ${sheetStyles.mono} ${sheetStyles.strong}`}
+                      >
+                        {formatNumber(line.cones)}
+                      </td>
+                    ) : null}
+                    {counted && conesSpan > 0 ? (
+                      <td rowSpan={conesSpan} className={`${sheetStyles.right} ${sheetStyles.mono}`}>
                         {line.remainingCones === null || line.remainingCones === undefined
                           ? '—'
                           : formatNumber(line.remainingCones, Number.isInteger(line.remainingCones) ? 0 : 2)}
@@ -556,7 +567,7 @@ export function OrderDetail(): JSX.Element {
                   </tr>
                 ))}
                 <tr className={sheetStyles.totalRow}>
-                  <td colSpan={5}>ORDER TOTAL</td>
+                  <td colSpan={6}>ORDER TOTAL</td>
                   <td className={`${sheetStyles.right} ${sheetStyles.mono}`}>
                     {formatNumber(record.totalMetres)}
                   </td>

@@ -64,6 +64,14 @@ export function zeroPad(value: number, length = 2): string {
   return String(value).padStart(length, '0');
 }
 
+/**
+ * CR-GOTC-06 — the one way a thread is named: brand, then ticket — "Astra 90". Where a table
+ * has its own Ticket column, the two stay in their columns instead.
+ */
+export function threadName(thread: { brand: string; ticket: number }): string {
+  return `${thread.brand} ${thread.ticket}`;
+}
+
 /** "1 thread", "3 threads" — counts in sentences. */
 export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;

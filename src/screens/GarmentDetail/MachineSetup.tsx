@@ -9,7 +9,7 @@ import { MachineToken } from '../../components/MachineToken';
 import { Num } from '../../components/Num';
 import { SectionHead } from '../../components/Screen';
 import { SetupModeSwitch } from '../../components/SetupModeSwitch';
-import { zeroPad } from '../../lib/format';
+import { threadName, zeroPad } from '../../lib/format';
 import type { CalculationDTO, MachineSetup as MachineSetupData, MachineSetupMode, OperationDTO } from '../../api/types';
 import styles from './MachineSetup.module.css';
 
@@ -27,7 +27,7 @@ function positionWords(position: string): string {
 }
 
 function lineChipText(line: { cones: number; ticket: number; brand: string; colour: string }): string {
-  return `${line.cones} × ${line.ticket} ${line.brand} ${line.colour}`;
+  return `${line.cones} × ${threadName(line)} ${line.colour}`;
 }
 
 /**
@@ -108,6 +108,8 @@ export function MachineSetup({
   function invalidate(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.operations(garmentId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.garmentCalculation(garmentId) });
+    // The machines decide the production-line cones the library and the thread summary show.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.allGarments });
   }
 
   const patchMachines = useMutation({

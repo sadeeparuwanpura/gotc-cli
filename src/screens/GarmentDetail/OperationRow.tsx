@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import {
+  BODY_PART_MAX,
   PLM_COLUMNS,
   PLM_SPEC_FIELDS,
   type MachineTypeDTO,
@@ -10,7 +11,7 @@ import {
 } from '../../api/types';
 import { Num } from '../../components/Num';
 import { CommitTextInput } from '../../components/Field';
-import { formatNumber, zeroPad } from '../../lib/format';
+import { formatNumber, threadName, zeroPad } from '../../lib/format';
 import type { PermissionGate } from '../../auth/usePermission';
 import { NewThreadForm } from './NewThreadForm';
 import styles from './Operations.module.css';
@@ -36,6 +37,8 @@ interface OperationRowProps {
   machineTypes: MachineTypeDTO[];
   threads: ThreadDTO[];
   gate: PermissionGate;
+  /** CR-GOTC-06 — the `<datalist>` of body parts the section renders once for every row. */
+  bodyPartListId: string;
   expanded: boolean;
   flashing: boolean;
   dragging: boolean;
@@ -46,6 +49,7 @@ interface OperationRowProps {
     seamLengthCm?: number;
     notes?: string;
     colourCode?: string;
+    section?: string;
   }) => void;
   onPositionPatch: (positionId: string, patch: PositionPatch) => void;
   onThreadCreated: (positionId: string, thread: ThreadDTO) => void;
@@ -80,6 +84,7 @@ export function OperationRow({
   machineTypes,
   threads,
   gate,
+  bodyPartListId,
   expanded,
   flashing,
   dragging,
@@ -183,6 +188,20 @@ export function OperationRow({
           </div>
         </td>
 
+        <td className={styles.bodyPartCell}>
+          <CommitTextInput
+            className={styles.bodyPartInput}
+            placeholder="Body part"
+            title={gate.can ? operation.section || 'The part of the garment this operation sews' : gate.hint}
+            ariaLabel={`Body part of operation ${operation.sequence}`}
+            value={operation.section ?? ''}
+            list={bodyPartListId}
+            maxLength={BODY_PART_MAX}
+            disabled={!gate.can}
+            onCommit={(value) => onPatch({ section: value.toUpperCase() })}
+          />
+        </td>
+
         <td>
           <CommitTextInput
             saveIcon
@@ -247,7 +266,7 @@ export function OperationRow({
 
         <td>
           <div className={styles.threadCell}>
-            <div className={styles.threadSummary}>
+            <div className={styles.threadSummary} title={operation.threadSummary}>
               {renderSummary(operation.threadSummary) || (operation.machineTypeId ? '' : 'No machine type selected')}
             </div>
             {chips.length > 0 ? (
@@ -304,7 +323,7 @@ export function OperationRow({
 
       {expanded ? (
         <tr className={styles.panelRow}>
-          <td colSpan={7}>
+          <td colSpan={8}>
             <div
               className={styles.panel}
               style={{ ['--machine-colour' as string]: machineType?.colour ?? 'var(--line)' }}
@@ -366,7 +385,7 @@ export function OperationRow({
                                 <option value="">— unassigned —</option>
                                 {threads.map((thread) => (
                                   <option key={thread.id} value={thread.id}>
-                                    {thread.ticket} {thread.brand} · {thread.composition} ·{' '}
+                                    {threadName(thread)} · {thread.composition} ·{' '}
                                     {formatNumber(thread.coneYieldM)} m
                                   </option>
                                 ))}

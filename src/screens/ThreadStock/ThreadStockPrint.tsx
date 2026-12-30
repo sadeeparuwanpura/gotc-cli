@@ -4,7 +4,7 @@ import { fetchThreadStock, fetchThreadStockGroups, WHOLE_SET } from '../../api/e
 import { queryKeys } from '../../api/queryKeys';
 import type { ThreadStockGroupDTO, ThreadStockGrouping, ThreadStockLineDTO } from '../../api/types';
 import { Sheet, SheetDesk, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
-import { formatDate, formatDateUpper, formatNumber } from '../../lib/format';
+import { formatDate, formatDateUpper, formatNumber, threadName } from '../../lib/format';
 import { GROUP_HEADER, GROUP_NOUN, stockViewFrom } from './stockView';
 
 function cones(value: number): string {
@@ -13,7 +13,7 @@ function cones(value: number): string {
 
 /** One line in a group's LINES cell, leaving out what the grouping already says. */
 function lineText(by: ThreadStockGrouping, line: ThreadStockLineDTO): string {
-  const thread = `${line.ticket} ${line.brand.toUpperCase()}`;
+  const thread = threadName(line).toUpperCase();
   const colour = by !== 'colour' && line.colour ? ` ${line.colour}` : '';
   const order = by !== 'order' ? ` ${line.code}` : '';
   const left = line.remainingCones === null ? 'running' : cones(line.remainingCones);

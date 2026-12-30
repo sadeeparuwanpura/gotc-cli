@@ -128,6 +128,9 @@ interface CommitTextProps {
   multiline?: boolean;
   /** Show the small save icon beside the field while the draft differs from the saved value. */
   saveIcon?: boolean;
+  /** The id of a `<datalist>` of suggestions. Single-line fields only. */
+  list?: string;
+  maxLength?: number;
   onCommit: (value: string) => void;
 }
 
@@ -169,6 +172,8 @@ export function CommitTextInput({
   className,
   multiline = false,
   saveIcon = false,
+  list,
+  maxLength,
   onCommit
 }: CommitTextProps): JSX.Element {
   const [draft, setDraft] = useState(value);
@@ -221,6 +226,8 @@ export function CommitTextInput({
     <input
       {...shared}
       ref={inputRef}
+      list={list}
+      maxLength={maxLength}
       className={className ?? styles.input}
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={(event) => {

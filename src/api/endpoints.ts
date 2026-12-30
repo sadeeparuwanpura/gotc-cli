@@ -31,6 +31,7 @@ import type {
   ThreadStockGroupResponse,
   ThreadStockGrouping,
   ThreadStockResponse,
+  ThreadSummaryResponse,
   UserListItem,
   UserListResponse
 } from './types';
@@ -295,6 +296,7 @@ export const updateOperation = (
     notes?: string;
     colourCode?: string;
     machines?: number;
+    section?: string;
   }
 ): Promise<OperationDTO> => api.patch<OperationDTO>(`/operations/${id}`, input);
 
@@ -433,6 +435,20 @@ export const fetchThreadStockGroups = (
   signal?: AbortSignal
 ): Promise<ThreadStockGroupResponse> =>
   api.get<ThreadStockGroupResponse>(`/thread-stock/groups${query({ by, ...params })}`, signal);
+
+// --- garment thread summary (CR-GOTC-06) --------------------------------------
+
+export const fetchThreadSummary = (
+  params: ListParams = {},
+  signal?: AbortSignal
+): Promise<ThreadSummaryResponse> =>
+  api.get<ThreadSummaryResponse>(`/thread-summary${query({ ...params })}`, signal);
+
+/** One style's thread summary as an Excel sheet, saved as `<STYLE>-thread-summary.xlsx`. */
+export async function downloadThreadSummary(garmentId: string): Promise<void> {
+  const { blob, filename } = await api.getBlob(`/garments/${garmentId}/thread-summary/export`);
+  saveBlob(blob, filename);
+}
 
 // --- PLM import and export (CR-GOTC-02 R3) -------------------------------------
 

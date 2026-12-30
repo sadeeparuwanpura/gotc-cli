@@ -45,6 +45,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  */
 export const DELETE_ROLE: Role = 'ADMIN';
 
+/** CR-GOTC-06 — how long an operation's body part may be, mirrored from the server's `constants/domain.ts`. */
+export const BODY_PART_MAX = 60;
+
 /**
  * CR-GOTC-02 R3 — the PLM operation-breakdown columns, mirrored from the server's
  * `constants/domain.ts`. The import matches a sheet's headers to these loosely; the export
@@ -181,7 +184,7 @@ export interface TexCountDTO {
   /** Direct weight — grams per 1,000 m, so a higher Tex is a heavier thread. */
   tex: number;
   description: string;
-  /** `<ticket> <brand>` of every thread set to this Tex count. */
+  /** `<brand> <ticket>` of every thread set to this Tex count (CR-GOTC-06 — brand first). */
   usedOn: string[];
 }
 
@@ -319,6 +322,13 @@ export interface ThreadConsumer {
   metres: number;
 }
 
+/** CR-GOTC-06 — the part of one thread's order metres that one body part sews. */
+export interface BodyPartMetres {
+  /** UPPERCASE. `''` = operations with no body part entered. */
+  bodyPart: string;
+  metresWithWastage: number;
+}
+
 export interface CalculationThread {
   /** `${threadId}|${colour}` — use as the React key; every thread/colour group is distinct. */
   key: string;
@@ -346,6 +356,8 @@ export interface CalculationThread {
   /** What to buy: the greater of consumption and the threading requirement. */
   cones: number;
   consumers: ThreadConsumer[];
+  /** CR-GOTC-06 — `metresWithWastage` split by body part. Absent on an older server. */
+  bodyParts?: BodyPartMetres[];
 }
 
 export type MachineSetupMode = 'SAMPLE_ROOM' | 'PRODUCTION_LINE';
@@ -494,7 +506,7 @@ export interface OperationDTO {
   operationMetres: number;
   threadSummary: string;
   /**
-   * The printed THREAD VARIETY cells — `LOOPER - 2 - 120 SURFILOR - WHITE` — one per position
+   * The printed THREAD VARIETY cells — `LOOPER - 2 - SURFILOR 120 - WHITE` — one per position
    * slot, from the same formatter the cone order uses. An unassigned position reads "—".
    */
   threadCells: string[];
@@ -504,7 +516,10 @@ export interface OperationDTO {
    */
   threadCodes: string[];
   positions: OperationPositionDTO[];
-  /** CR-GOTC-02 R3 — the PLM section heading ("SLEEVE"). '' when there is none. Absent on an older server. */
+  /**
+   * CR-GOTC-02 R3 — the PLM section heading ("SLEEVE"). '' when there is none. Absent on an older
+   * server. CR-GOTC-06 — this is the BODY PART of the thread summary; editable on the operation.
+   */
   section?: string;
   /** CR-GOTC-02 R3 — the PLM spec as the PLM wrote it. Null unless imported from a PLM sheet. */
   plm?: OperationPlmDTO | null;
@@ -524,6 +539,8 @@ export interface ImportRowInput {
   /** Excel row number; the header is row 1, so the first data row is 2. */
   row: number;
   sequence: string;
+  /** CR-GOTC-06 — the Body part column. `''` on a template saved before it. */
+  section: string;
   name: string;
   machineType: string;
   seamLengthCm: string;
@@ -611,6 +628,11 @@ export interface OrderLineDTO {
   cones: number;
   /** CR-GOTC-02 R2 — counted when production closed. Null until completed; absent on an older server. */
   remainingCones?: number | null;
+  /**
+   * CR-GOTC-06 — the line's metres per body part, frozen with the order. Empty on an order made
+   * before it; absent on an older server. Cones stay on the line: they are bought per thread.
+   */
+  bodyParts?: BodyPartMetres[];
 }
 
 export interface OrderRowDTO {
@@ -775,6 +797,52 @@ export interface ThreadStockGroupResponse extends Paginated<ThreadStockGroupDTO>
   by: ThreadStockGrouping;
   totals: ThreadStockTotals;
 }
+
+// --- garment thread summary (CR-GOTC-06) --------------------------------------
+
+/** One thread variation of a style: a (thread, colour) pair, and the body parts it sews. */
+export interface ThreadSummaryLineDTO {
+  /** `${threadId}|${colour}`. */
+  key: string;
+  threadId: string;
+  brand: string;
+  ticket: number;
+  composition: string;
+  tex: number | null;
+  /** `''` when the positions have no colour yet. */
+  colour: string;
+  metresWithWastage: number;
+  /** Bought for the whole line — never split by body part. */
+  cones: number;
+  bodyParts: BodyPartMetres[];
+}
+
+/** Every thread one style uses, at its own order quantity and wastage. */
+export interface ThreadSummaryItem {
+  garmentId: string;
+  styleNumber: string;
+  garmentName: string;
+  buyer: string;
+  status: GarmentStatus;
+  orderQuantity: number;
+  wastagePercent: number;
+  /** Distinct threads, colours and body parts. `lines.length` is the number of variations. */
+  threadCount: number;
+  colourCount: number;
+  bodyPartCount: number;
+  totalMetres: number;
+  totalCones: number;
+  operationCount: number;
+  /** Operations still missing a machine type, a thread or a colour — the list may grow. */
+  incompleteOperationCount: number;
+  /** Operations with no seam length: their threads are listed, at 0 metres for that seam. */
+  operationsWithoutSeamLength: number;
+  /** Operations with a thread but no body part — the summary shows "—" for them. */
+  operationsWithoutBodyPart: number;
+  lines: ThreadSummaryLineDTO[];
+}
+
+export type ThreadSummaryResponse = Paginated<ThreadSummaryItem>;
 
 // --- errors -----------------------------------------------------------------
 

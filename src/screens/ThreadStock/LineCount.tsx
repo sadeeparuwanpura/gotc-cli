@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { tableStyles } from '../../components/DataTable';
 import { fieldStyles } from '../../components/Field';
 import { Num } from '../../components/Num';
+import { threadName } from '../../lib/format';
 import styles from './ThreadStock.module.css';
 
 /** Counts can be fractional (2.5 cones left), so they show two places only when they need them. */
@@ -79,7 +80,7 @@ export function useLineCount({
       setCounting(null);
       setError('');
       onCounted(
-        `${order.code} · ${input.line.ticket} ${input.line.brand} ${input.line.colour} counted.` +
+        `${order.code} · ${threadName(input.line)} ${input.line.colour} counted.` +
           (input.line.status === 'Ordered' && order.status === 'Completed'
             ? ` Every thread on ${order.code} is now counted, so the order is Completed.`
             : '')

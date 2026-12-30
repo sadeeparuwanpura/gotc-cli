@@ -13,6 +13,7 @@ import { ThreadLibrary } from './screens/Threads/ThreadLibrary';
 import { TexCounts } from './screens/TexCounts/TexCounts';
 import { ThreadStock } from './screens/ThreadStock/ThreadStock';
 import { ThreadStockPrint } from './screens/ThreadStock/ThreadStockPrint';
+import { ThreadSummary } from './screens/ThreadSummary/ThreadSummary';
 import { MachineTypes } from './screens/MachineTypes/MachineTypes';
 import { FabricLibrary } from './screens/Fabrics/FabricLibrary';
 import { Users } from './screens/Users/Users';
@@ -30,6 +31,8 @@ export function App(): JSX.Element {
           <Route path="/garments/new" element={<NewGarment />} />
           <Route path="/garments/:id" element={<GarmentDetail />} />
           <Route path="/garments/:id/breakdown" element={<OperationBreakdown />} />
+
+          <Route path="/thread-summary" element={<ThreadSummary />} />
 
           <Route path="/orders" element={<OrderRegister />} />
           <Route path="/orders/print" element={<OrderRegisterPrint />} />

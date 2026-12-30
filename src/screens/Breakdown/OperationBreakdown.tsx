@@ -5,7 +5,8 @@ import { fetchCalculation, fetchGarment, fetchOperations } from '../../api/endpo
 import { queryKeys } from '../../api/queryKeys';
 import { SetupModeSwitch } from '../../components/SetupModeSwitch';
 import { Sheet, SheetDesk, SheetFooter, sheetStyles } from '../../components/Sheet/Sheet';
-import { formatDateUpper, formatNumber, zeroPad } from '../../lib/format';
+import { sectionHeading } from '../../lib/bodyParts';
+import { formatDateUpper, formatNumber, threadName, zeroPad } from '../../lib/format';
 import {
   GARMENT_SCREEN_MODE,
   SETUP_MODE_LABEL,
@@ -14,10 +15,10 @@ import {
 } from '../../lib/setupMode';
 import type { MachineSetupItem, OperationDTO } from '../../api/types';
 
-/** `NEEDLE 2 × 160 GRAMAX WHITE` — what one position needs mounted, in the sheet's capitals. */
+/** `NEEDLE 2 × GRAMAX 160 WHITE` — what one position needs mounted, in the sheet's capitals. */
 function mountText(item: MachineSetupItem): string {
   const colour = item.colour ? ` ${item.colour}` : '';
-  return `${item.position.replace('_', ' ')} ${item.cones} × ${item.ticket} ${item.brand.toUpperCase()}${colour}`;
+  return `${item.position.replace('_', ' ')} ${item.cones} × ${threadName(item).toUpperCase()}${colour}`;
 }
 
 /**
@@ -160,14 +161,13 @@ export function OperationBreakdown(): JSX.Element {
           </thead>
           <tbody>
             {rows.map((operation, rowIndex) => {
-              // CR-GOTC-02 R3 — the PLM's section headings, above the first operation of each.
-              const section = operation.section ?? '';
-              const previous = rowIndex > 0 ? (rows[rowIndex - 1]?.section ?? '') : null;
+              // CR-GOTC-02 R3 — the body parts, as headings above the first operation of each.
+              const heading = sectionHeading(rows, rowIndex);
               return (
                 <Fragment key={operation.id}>
-                  {section !== '' && section !== previous ? (
+                  {heading ? (
                     <tr className={sheetStyles.sectionRow}>
-                      <td colSpan={fixedColumns + varietyColumns.length}>{section.toUpperCase()}</td>
+                      <td colSpan={fixedColumns + varietyColumns.length}>{heading}</td>
                     </tr>
                   ) : null}
                   <tr>
@@ -307,7 +307,7 @@ export function OperationBreakdown(): JSX.Element {
                     {setup.lines
                       .map(
                         (line) =>
-                          `${line.cones} × ${line.ticket} ${line.brand.toUpperCase()}${line.colour ? ` ${line.colour}` : ''}`
+                          `${line.cones} × ${threadName(line).toUpperCase()}${line.colour ? ` ${line.colour}` : ''}`
                       )
                       .join(' · ')}
                   </td>

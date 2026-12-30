@@ -388,3 +388,34 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-05. On this sid
   previous page only when that page was the same grouping.
 - **The data sheet prints the tab**: one row per group with its lines as
   `120 EPIC WHITE TCO-0154 · 6 · running`, minus what the grouping already says.
+
+## CR-GOTC-06 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-06. On this side:
+
+- **Garment thread summary** (`/thread-summary`, under PLANNING after Garments, carrying the
+  garments' own count): one row per style with its thread variations as chips, so they read without
+  a click. A style opens onto the factory's table — body part, thread, ticket, Tex, composition,
+  colour, total metres, cones — and its **Excel** button downloads the same table. All reads, so
+  nothing on it is permission-locked.
+- **Cones span a thread's rows** (`rowSpan`), on the summary and on the purchase summary: bought
+  once per thread and colour, shown once beside every body part it sews. `lib/bodyParts.ts` lays
+  both out; it does no arithmetic.
+- **What is missing is said**: operations incomplete, without a seam length, or without a body part.
+- **The purchase summary has BODY PART in front**, with TICKET, TEX and TOTAL METRES narrowed to
+  pay for it. An order without the split (made before this, or from an older server) is one row per
+  thread with "—".
+- **Body part is a column on the operations table**, not a field in the thread panel, because a
+  style that did not come from a PLM sheet needs it on every row. It suggests the parts already used
+  on the style and then its fabrics' parts, and takes anything else. A new operation starts blank
+  rather than guessing the one above. The other columns each gave up a little: at 1366px Thread
+  still shows its first thread whole; below that it clips sooner than it did, and hovering shows it
+  in full.
+- **OTHER OPERATIONS** heads operations with no body part when they follow a headed group, on the
+  table and the breakdown sheet, so they never read as part of the group above
+  (`sectionHeading`). The PLM export already used those words.
+- **Thread names come from `threadName`** — "Astra 90". Tables with their own Ticket column keep
+  the two apart.
+- **The summary's query key sits under `garments`**, so whatever refreshes the library refreshes
+  it. Machine counts and Tex counts now refresh that prefix too; machine counts already changed the
+  library's cones without doing so.

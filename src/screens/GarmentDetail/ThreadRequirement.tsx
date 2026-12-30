@@ -8,7 +8,7 @@ import { CommitNumberInput } from '../../components/Field';
 import { PartialDataNote } from '../../components/Notice';
 import { Num } from '../../components/Num';
 import { SectionHead } from '../../components/Screen';
-import { coneWorking, zeroPad } from '../../lib/format';
+import { coneWorking, threadName, zeroPad } from '../../lib/format';
 import { useDebouncedCallback } from '../../lib/useDebouncedCallback';
 import type { CalculationDTO, GarmentDTO } from '../../api/types';
 import styles from './ThreadRequirement.module.css';
@@ -177,7 +177,7 @@ export function ThreadRequirement({
                       type="button"
                       className={styles.expander}
                       aria-expanded={expanded.has(key)}
-                      aria-label={`Consumers of ${thread.ticket} ${thread.brand}`}
+                      aria-label={`Consumers of ${threadName(thread)}`}
                       onClick={() => toggle(key)}
                     >
                       {expanded.has(key) ? '▲' : '▼'}
@@ -212,7 +212,7 @@ export function ThreadRequirement({
                       className={styles.yieldInput}
                       value={thread.coneYieldM}
                       decimals={0}
-                      ariaLabel={`Cone yield for ${thread.ticket} ${thread.brand}`}
+                      ariaLabel={`Cone yield for ${threadName(thread)}`}
                       disabled={!master.can}
                       {...(master.can ? {} : { title: master.hint })}
                       onCommit={(coneYieldM) =>

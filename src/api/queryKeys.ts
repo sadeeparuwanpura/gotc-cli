@@ -19,6 +19,12 @@ export const queryKeys = {
   garments: (page = 1, search = '', limit = 25) => ['garments', page, search, limit] as const,
   /** Prefix for invalidating every page at once after a mutation. */
   allGarments: ['garments'] as const,
+  /**
+   * CR-GOTC-06 — under the `garments` prefix: it is every style's operations, costed, so
+   * whatever refreshes the garment library has to refresh it too.
+   */
+  threadSummary: (page = 1, search = '', limit = 25) =>
+    ['garments', 'threadSummary', page, search, limit] as const,
   garment: (id: string) => ['garment', id] as const,
   garmentCalculation: (id: string) => ['garmentCalculation', id] as const,
   /**
