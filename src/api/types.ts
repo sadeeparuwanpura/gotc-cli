@@ -633,6 +633,12 @@ export interface OrderLineDTO {
    * before it; absent on an older server. Cones stay on the line: they are bought per thread.
    */
   bodyParts?: BodyPartMetres[];
+  /**
+   * CR-GOTC-07 R2 — the body parts the purchase summary prints on the line, in breakdown order:
+   * what the order recorded, with any gap filled from the style's operation breakdown. Empty when
+   * neither knows; absent on an older server.
+   */
+  bodyPartNames?: string[];
 }
 
 export interface OrderRowDTO {
@@ -839,6 +845,11 @@ export interface ThreadSummaryItem {
   operationsWithoutSeamLength: number;
   /** Operations with a thread but no body part — the summary shows "—" for them. */
   operationsWithoutBodyPart: number;
+  /**
+   * CR-GOTC-07 R1 — the body parts `lines` sew, in the order the operation breakdown reaches
+   * them, `''` last. The summary lists its rows in this order. Absent on an older server.
+   */
+  bodyPartOrder?: string[];
   lines: ThreadSummaryLineDTO[];
 }
 

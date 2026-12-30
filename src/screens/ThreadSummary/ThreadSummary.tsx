@@ -52,7 +52,7 @@ function BodyPartTable({ item }: { item: ThreadSummaryItem }): JSX.Element {
         </tr>
       </thead>
       <tbody>
-        {bodyPartRows(item.lines).map((row) => (
+        {bodyPartRows(item).map((row) => (
           <tr key={`${row.line.key}|${row.bodyPart}`}>
             <td data-label="Body part" className={tableStyles.strong}>
               {row.bodyPart || '—'}
@@ -73,11 +73,15 @@ function BodyPartTable({ item }: { item: ThreadSummaryItem }): JSX.Element {
             <td data-label="Total metres" className={`${styles.right} mono`}>
               <Num value={row.metres} />
             </td>
-            {row.conesSpan > 0 ? (
-              <td data-label="Cones" rowSpan={row.conesSpan} className={`${styles.right} ${styles.cones} mono`}>
+            {row.conesUnder === null ? (
+              <td data-label="Cones" className={`${styles.right} ${styles.cones} mono`}>
                 <Num value={row.line.cones} />
               </td>
-            ) : null}
+            ) : (
+              <td data-label="Cones" className={`${styles.right} ${tableStyles.soft}`}>
+                with {row.conesUnder}
+              </td>
+            )}
           </tr>
         ))}
         <tr className={styles.total}>
@@ -286,8 +290,9 @@ export function ThreadSummary(): JSX.Element {
 
       <FootNote>
         Metres are for the style's order quantity with its wastage, and cones are the garment screen's
-        cones to order. A thread used on several body parts shows its cones once, because one cone sews
-        all of them. The body part comes from the PLM sheet's headings, or from the Body part column on
+        cones to order. Body parts are in the order of the style's operation breakdown. A thread used
+        on several of them shows its cones once, on its first row, because one cone sews all of them.
+        The body part comes from the PLM sheet's headings, or from the Body part column on
         the style's operations.
       </FootNote>
     </Screen>

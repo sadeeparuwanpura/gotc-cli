@@ -400,7 +400,7 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-06. On this sid
   nothing on it is permission-locked.
 - **Cones span a thread's rows** (`rowSpan`), on the summary and on the purchase summary: bought
   once per thread and colour, shown once beside every body part it sews. `lib/bodyParts.ts` lays
-  both out; it does no arithmetic.
+  both out; it does no arithmetic. *(No longer spanned since CR-GOTC-07.)*
 - **What is missing is said**: operations incomplete, without a seam length, or without a body part.
 - **The purchase summary has BODY PART in front**, with TICKET, TEX and TOTAL METRES narrowed to
   pay for it. An order without the split (made before this, or from an older server) is one row per
@@ -419,3 +419,16 @@ The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-06. On this sid
 - **The summary's query key sits under `garments`**, so whatever refreshes the library refreshes
   it. Machine counts and Tex counts now refresh that prefix too; machine counts already changed the
   library's cones without doing so.
+
+## CR-GOTC-07 — client decisions
+
+The rules are the server's; see `gotc-server/NOTES.md` §CR-GOTC-07. On this side:
+
+- **The summary's rows go body part by body part**, in the operation breakdown's order
+  (`bodyPartRows`). A thread's rows no longer sit together, so its cones cannot span them: they show
+  on its first row, and its later rows say where they are — "with SLEEVE". A blank there would read
+  as missing, most of all on a phone, where each row is a card.
+- **The purchase summary is one line per thread**, body parts joined by commas (`bodyPartList`). A
+  long list wraps inside its own cell. "—" now means neither the order nor the style knows.
+- Both read sensibly from a server that does not send the new fields yet, so the two can be deployed
+  in either order.
